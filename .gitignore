@@ -1,0 +1,6 @@
+# Dados pessoais gerados localmente
+data/
+site/games.json
+
+__pycache__/
+*.pyc
