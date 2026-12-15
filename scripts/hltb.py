@@ -1,5 +1,6 @@
 """Look up HowLongToBeat for every game in data/library.json; cache in data/hltb.json (resumable)."""
-import asyncio, json, os, re, sys
+import json, os, re, sys
+from difflib import SequenceMatcher
 from howlongtobeatpy import HowLongToBeat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -15,23 +16,40 @@ def clean(n):
     return STRIP.sub('', n).strip()
 
 
+def norm(n):
+    return re.sub(r'[^a-z0-9]+', ' ', clean(n).lower()).strip()
+
+
+def sim(a, b):
+    """Case- and punctuation-insensitive similarity; a full prefix match (subtitle added) counts as close."""
+    a, b = norm(a), norm(b)
+    s = SequenceMatcher(None, a, b).ratio()
+    if a and (b.startswith(a + ' ') or a.startswith(b + ' ')):
+        s = max(s, 0.8)
+    return s
+
+
 def pick(results, game):
     if not results:
         return None
     best = None
     for r in results:
-        s = r.similarity
+        if (r.json_content.get('game_type') or 'game') != 'game':  # skip DLCs and mods
+            continue
+        s = sim(game['name'], r.game_name)
         yr = r.json_content.get('release_world')
         if game.get('year') and yr and abs(int(yr) - game['year']) <= 1:
             s += 0.15
         if best is None or s > best[0]:
             best = (s, r)
+    if best is None:
+        return None
     s, r = best
     if s < 0.55:
         return None
     j = r.json_content
     h = lambda x: round(x / 3600, 1) if x else None
-    return {'hltb_id': r.game_id, 'hltb_name': r.game_name, 'sim': round(r.similarity, 2),
+    return {'hltb_id': r.game_id, 'hltb_name': r.game_name, 'sim': round(sim(game['name'], r.game_name), 2),
             'main': h(j.get('comp_main')), 'plus': h(j.get('comp_plus')), 'full': h(j.get('comp_100')),
             'mp': h(j.get('invested_mp')), 'co': h(j.get('invested_co')),
             'user_score': j.get('review_score') or None}
@@ -51,14 +69,16 @@ def main():
 
     games = json.load(open(LIB, encoding='utf-8'))
     cache = json.load(open(OUT, encoding='utf-8')) if os.path.exists(OUT) else {}
-    cache = {k: v for k, v in cache.items() if not (v and v.get('error'))}
+    recheck = '--recheck' in sys.argv  # look again at games with no match or a doubtful one
+    cache = {k: v for k, v in cache.items()
+             if not (v and v.get('error')) and not (recheck and (not v or v.get('sim', 1) < 0.7))}
     todo = [g for g in games if str(g['id']) not in cache]
     print(len(todo), 'to fetch', flush=True)
     for n, g in enumerate(todo, 1):
         res, wait = None, 15
         for attempt in range(5):
             try:
-                res = HowLongToBeat(0.4).search(clean(g['name']))
+                res = HowLongToBeat(0).search(clean(g['name']), similarity_case_sensitive=False)
             except Exception:
                 res = None
             if res is not None:
