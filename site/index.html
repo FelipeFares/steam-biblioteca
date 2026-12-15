@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Minha estante Steam</title>
-<meta name="claude:search" content="Explorador de uma biblioteca Steam que cruza a duração de cada jogo (HowLongToBeat) com a nota do Metacritic. Pode ser instalado como app de desktop, com botão para abrir o jogo na Steam e atualizar a biblioteca. Mostra um gráfico de dispersão de nota por horas, os jogos agrupados por estilo e mecânica, sugestões do que jogar a seguir e uma lista filtrável. Visual escuro de estante de jogos, parecido com um painel de backlog.">
+<meta name="claude:search" content="Explorador de uma biblioteca Steam que cruza a duração de cada jogo (HowLongToBeat) com a nota do Metacritic. Pode ser instalado como app de desktop, com botão para abrir o jogo na Steam e atualizar a biblioteca. Mostra um gráfico de dispersão de nota por horas, os jogos agrupados por estilo e mecânica, sugestões do que jogar a seguir e uma lista filtrável, onde dá para marcar jogos já jogados em outras plataformas. Visual escuro de estante de jogos, parecido com um painel de backlog.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
@@ -27,6 +27,11 @@ nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 4px}
 nav a:hover{color:var(--blue)}
 .appbtn{font:600 15px Barlow;background:var(--hot);color:#1a0b06;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
 .appbtn.alt{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.mark{font:600 13px Barlow;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:32px;cursor:pointer;margin:6px 6px 0 0}
+.mark:hover{border-color:var(--blue)}
+.mk{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}
+.mk select{min-height:32px;padding:4px 6px;font-size:14px}
+.mk .mark{margin:0}
 .play{font:600 13px Barlow;background:var(--blue);color:#06202f;border:0;border-radius:6px;padding:6px 10px;min-height:32px;cursor:pointer;margin-top:6px}
 #appstat{color:var(--mute);font-size:14px}
 .hero{background:radial-gradient(1200px 500px at 80% -10%,#1d3a55 0,transparent 70%),var(--bg)}
@@ -117,7 +122,7 @@ footer p{max-width:80ch}
     <label>Mecânica<select id="fm"></select></label>
     <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option></select></label>
     <label>Nota mínima (Metacritic)<select id="fn"><option value="0">Qualquer</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option><option value="90">90+</option><option value="-1">Sem nota</option></select></label>
-    <label>Já jogado?<select id="fp"><option value="">Todos</option><option value="0">Nunca abri</option><option value="1">Já joguei</option></select></label>
+    <label>Já jogado?<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei</option></select></label>
     <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="y">Mais recentes</option><option value="n">Nome</option></select></label>
   </div>
   <div class="bar2"><span id="count"></span><button class="btn" id="reset" type="button">Limpar filtros</button></div>
@@ -126,7 +131,7 @@ footer p{max-width:80ch}
 </div></section>
 
 <footer class="band"><div class="wrap">
-  <p>Biblioteca lida do cliente Steam deste computador (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span>.</p>
+  <p>Biblioteca lida do cliente Steam deste computador (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span>. <span id="marknote">Jogos marcados como “Já joguei” ficam salvos neste navegador.</span></p>
 </div></footer>
 
 <script>
@@ -139,6 +144,9 @@ const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
 const st={style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos'};
 let S=[],G=[],pts=[];
 const E=window.estante={canPlay:false,play:null};
+const M=E.marks=new Map();
+const pl=g=>g.p>0||M.has(g.i);
+const WHERE=['Fora da Steam','PS5','PS4','PS3 ou anterior','Xbox','Nintendo','Celular','Antes de ter Steam','Outro'];
 try{Object.assign(st,JSON.parse(localStorage.getItem('estante')||'{}'),{page:0})}catch(e){}
 const save=()=>{try{localStorage.setItem('estante',JSON.stringify(st))}catch(e){}};
 
@@ -149,16 +157,16 @@ function pass(g,skip){
   if(st.q&&!g.n.toLowerCase().includes(st.q.toLowerCase()))return false;
   if(st.hr==='none'){if(g.h)return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
   if(st.min===-1){if(g.mc)return false}else if(st.min&&!(g.mc>=st.min))return false;
-  if(st.played==='0'&&g.p>0)return false;
-  if(st.played==='1'&&!(g.p>0))return false;
+  if(st.played==='0'&&pl(g))return false;
+  if(st.played==='1'&&!pl(g))return false;
   return true;
 }
 
 function kpis(){
   const both=G.filter(g=>g.mc&&g.h);
   const gems=both.filter(g=>g.mc>=85&&g.h<=12);
-  const unpl=G.filter(g=>!g.p).length;
-  const tot=G.reduce((a,g)=>a+(g.h&&!g.p?g.h:0),0);
+  const unpl=G.filter(g=>!pl(g)).length;
+  const tot=G.reduce((a,g)=>a+(g.h&&!pl(g)?g.h:0),0);
   $('#headline').textContent=`${gems.length} jogos excelentes da sua biblioteca terminam em menos de 12 horas`;
   const K=[[G.length.toLocaleString('pt-BR'),'jogos na biblioteca'],[G.filter(g=>g.mc).length.toLocaleString('pt-BR'),'com nota no Metacritic'],[G.filter(g=>g.h).length.toLocaleString('pt-BR'),'com duração conhecida'],[unpl.toLocaleString('pt-BR'),'nunca abertos'],[Math.round(tot).toLocaleString('pt-BR')+' h','de campanha ainda por jogar',1]];
   $('#kpis').innerHTML=K.map(k=>`<div class="kpi${k[2]?' hot':''}"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
@@ -198,14 +206,14 @@ function draw(){
     if(a)pts.push([px,py,g]);
     c.globalAlpha=a?0.9:0.08;c.fillStyle=PAL[g.s];
     c.beginPath();c.arc(px,py,a?4:3,0,7);c.fill();
-    if(a&&g.p>0){c.strokeStyle='#fff';c.lineWidth=1.2;c.stroke()}
+    if(a&&pl(g)){c.strokeStyle='#fff';c.lineWidth=1.2;c.stroke()}
   }
   c.globalAlpha=1;
 }
 const ro=new ResizeObserver(draw);ro.observe(cv);
 function near(e){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let b=null,bd=100;for(const p of pts){const d=(p[0]-mx)**2+(p[1]-my)**2;if(d<bd){bd=d;b=p}}return b}
 cv.addEventListener('mousemove',e=>{const p=near(e);if(!p){tip.style.display='none';return}const g=p[2];
-  tip.innerHTML=`<b>${esc(g.n)}</b>${esc(S[g.s][1])}<br>Metacritic ${g.mc} · campanha ${fmtH(g.h)}${g.hf?' · 100% '+fmtH(g.hf):''}${g.p?'<br>Você jogou '+fmtH(g.p):''}`;
+  tip.innerHTML=`<b>${esc(g.n)}</b>${esc(S[g.s][1])}<br>Metacritic ${g.mc} · campanha ${fmtH(g.h)}${g.hf?' · 100% '+fmtH(g.hf):''}${g.p?'<br>Você jogou '+fmtH(g.p):M.has(g.i)?'<br>Já jogou ('+esc(M.get(g.i))+')':''}`;
   tip.style.display='block';const cw=cv.parentNode.clientWidth;tip.style.left=Math.min(p[0]+18,cw-270)+'px';tip.style.top=(p[1]+16)+'px'});
 cv.addEventListener('mouseleave',()=>tip.style.display='none');
 cv.addEventListener('click',e=>{const p=near(e);if(!p)return;st.q=p[2].n;$('#q').value=st.q;st.page=0;render();$('#lista').scrollIntoView({behavior:'smooth'})});
@@ -222,7 +230,7 @@ function styles(){
 const MODES=[['curtos','Curtos e excelentes (até 12 h)'],['medios','Uma boa campanha (12 a 40 h)'],['longos','Épicos para mergulhar (40 h+)'],['esquecidos','Bem avaliados na Steam, sem Metacritic']];
 function picks(){
   $('#pickmode').innerHTML=MODES.map(m=>`<button class="chip" data-m="${m[0]}" aria-pressed="${st.pick===m[0]}">${m[1]}</button>`).join('');
-  let L=G.filter(g=>!g.p&&pass(g));
+  let L=G.filter(g=>!pl(g)&&pass(g));
   if(st.pick==='curtos')L=L.filter(g=>g.mc&&g.h&&g.h<=12).sort((a,b)=>b.mc-a.mc||a.h-b.h);
   else if(st.pick==='medios')L=L.filter(g=>g.mc&&g.h>12&&g.h<=40).sort((a,b)=>b.mc-a.mc);
   else if(st.pick==='longos')L=L.filter(g=>g.mc&&g.h>40).sort((a,b)=>b.mc-a.mc);
@@ -234,10 +242,13 @@ function card(g){
   return `<article class="card"><div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>
   <h3><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a></h3>
   <div class="meta">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span>Steam ${g.st}% positivas</span>`:''}${g.h?`<span>${fmtH(g.h)} de campanha</span>`:''}${g.hf?`<span>${fmtH(g.hf)} para 100%</span>`:''}</div>
-  <div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}</article>`;
+  <div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBtn(g)}</article>`;
 }
 
 const PER=50;
+const markBtn=g=>M.has(g.i)?`<span class="mk">Já joguei em <select data-where="${g.i}" aria-label="Onde jogou">${WHERE.map(w=>`<option${w===M.get(g.i)?' selected':''}>${esc(w)}</option>`).join('')}</select><button class="mark" type="button" data-unmark="${g.i}">Desfazer</button></span>`:g.p>0?'':`<button class="mark" type="button" data-mark="${g.i}">Já joguei</button>`;
+function setMark(id,w){if(w)M.set(id,w);else M.delete(id);E.saveMark&&E.saveMark(id,w);kpis();render()}
+E.refreshMarks=()=>{if(G.length){kpis();render()}};
 const playBtn=g=>E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
 function list(){
   const val=g=>g.mc&&g.h?g.mc/Math.log2(g.h+2):-1;
@@ -247,12 +258,13 @@ function list(){
   $('#count').textContent=`${L.length.toLocaleString('pt-BR')} jogos`;
   $('#pageinfo').textContent=`Página ${st.page+1} de ${pages}`;
   $('#prev').disabled=st.page===0;$('#next').disabled=st.page>=pages-1;
-  $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(g=>`<tr><td><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a>${g.y?' <span class="dim">'+g.y+'</span>':''}<div class="tags" style="margin-top:4px">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}</td><td><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</td><td class="n">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—'}</td><td class="n">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n">${g.hf?fmtH(g.hf):'—'}</td><td class="n">${g.p?fmtH(g.p):'<span class="dim">nunca</span>'}</td></tr>`).join('');
+  $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(g=>`<tr><td><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a>${g.y?' <span class="dim">'+g.y+'</span>':''}<div class="tags" style="margin-top:4px">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBtn(g)}</td><td><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</td><td class="n">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—'}</td><td class="n">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n">${g.hf?fmtH(g.hf):'—'}</td><td class="n">${g.p?fmtH(g.p):M.has(g.i)?esc(M.get(g.i)):'<span class="dim">nunca</span>'}</td></tr>`).join('');
 }
 
 function render(){save();legend();draw();picks();list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.style}
 const setStyle=i=>{st.style=st.style===i&&i>=0?-1:i;st.page=0;render()};
-document.addEventListener('click',e=>{const pl=e.target.closest('[data-play]');if(pl){E.play&&E.play(+pl.dataset.play,pl);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){st.pick=m.dataset.m;render()}});
+document.addEventListener('click',e=>{const k=e.target.closest('[data-mark]');if(k){setMark(+k.dataset.mark,WHERE[0]);return}const u=e.target.closest('[data-unmark]');if(u){setMark(+u.dataset.unmark,null);return}const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){st.pick=m.dataset.m;render()}});
+document.addEventListener('change',e=>{const w=e.target.closest('[data-where]');if(w)setMark(+w.dataset.where,w.value)});
 const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>{st[k]=num?+e.target.value:e.target.value;st.page=0;render()});
 bind('#q','q');bind('#fs','style',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
 $('#prev').onclick=()=>{st.page--;list();$('#lista').scrollIntoView()};
@@ -270,6 +282,35 @@ function load(d){
 }
 E.load=load;E.render=render;
 fetch('games.json').then(r=>r.json()).then(d=>{if(!E.local)load(d)}).catch(e=>{if(!E.local)$('#headline').textContent='Não consegui carregar os dados dos jogos.'});
+}
+</script>
+<script type="module">
+{
+const E=window.estante,note=document.querySelector('#marknote');
+const KEY='estante-jogados';
+const local=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){return {}}};
+const putLocal=(id,w)=>{try{const o=local();if(w)o[id]=w;else delete o[id];localStorage.setItem(KEY,JSON.stringify(o))}catch(e){}};
+for(const [id,w] of Object.entries(local()))E.marks.set(+id,w);
+E.saveMark=putLocal;E.refreshMarks();
+const db=await window.claude?.use?.('db').catch?.(()=>null);
+if(db){
+  const col=db.collection('jogados');
+  let first=true;
+  col.onSnapshot(snap=>{
+    if(first){
+      first=false;
+      // marks made earlier only in this browser move to the database
+      const have=new Set(snap.docs.map(d=>String(d.data().id)));
+      for(const [id,w] of Object.entries(local()))if(!have.has(String(id)))col.doc(String(id)).set({id:+id,onde:w,em:new Date().toLocaleDateString('pt-BR')}).catch(console.error);
+    }
+    if(snap.metadata?.fromCache&&!snap.docs.length)return;
+    E.marks.clear();
+    for(const d of snap.docs){const v=d.data();if(v&&v.id)E.marks.set(+v.id,String(v.onde||'Fora da Steam'))}
+    E.refreshMarks();
+  },err=>{console.error(err);note.textContent='Não consegui ler suas marcações salvas; as deste navegador continuam valendo.'});
+  E.saveMark=(id,w)=>{putLocal(id,w);const d=col.doc(String(id));(w?d.set({id,onde:w,em:new Date().toLocaleDateString('pt-BR')}):d.delete()).catch(e=>{console.error(e);note.textContent='Não consegui salvar a última marcação na sua conta; ela ficou só neste navegador.'})};
+  note.textContent='Jogos marcados como “Já joguei” ficam salvos na sua conta Claude e valem no site e no app.';
+}
 }
 </script>
 <script type="module">
