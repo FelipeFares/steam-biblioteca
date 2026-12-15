@@ -282,10 +282,33 @@ const btn=(t,cls,fn)=>{const b=document.createElement('button');b.type='button';
 const stat=t=>{let s=document.querySelector('#appstat');if(!s){s=document.createElement('span');s.id='appstat';bar.appendChild(s)}s.textContent=t};
 function icon(){
   const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
-  x.fillStyle='#0e1923';x.beginPath();x.roundRect(8,8,240,240,52);x.fill();
-  const cols=['#ff6b4a','#66c0f4','#ffd166','#66d17a'];
-  [[46,70,34,120],[88,56,34,134],[130,80,34,110],[172,62,38,128]].forEach((r,i)=>{x.fillStyle=cols[i];x.beginPath();x.roundRect(r[0],r[1],r[2],r[3],6);x.fill();x.fillStyle='#0e192355';x.fillRect(r[0]+r[2]-8,r[1]+6,4,r[3]-12)});
-  x.fillStyle='#e9eff4';x.fillRect(32,192,192,12);
+  // tile
+  const g=x.createLinearGradient(0,0,0,256);g.addColorStop(0,'#24476a');g.addColorStop(1,'#0c1824');
+  x.fillStyle=g;x.beginPath();x.roundRect(6,6,244,244,56);x.fill();
+  // soft glow behind the books
+  const r=x.createRadialGradient(128,120,10,128,120,120);r.addColorStop(0,'#66c0f455');r.addColorStop(1,'#66c0f400');
+  x.fillStyle=r;x.fillRect(6,6,244,244);
+  // game cases on the shelf: [x, top, width, color, light edge]
+  const cases=[[52,86,30,'#ff6b4a','#ff9a80'],[86,68,34,'#66c0f4','#a6dcfa'],[124,94,28,'#ffd166','#ffe39e']];
+  for(const [cx,top,w,col,lt] of cases){
+    x.fillStyle=col;x.beginPath();x.roundRect(cx,top,w,186-top,5);x.fill();
+    x.fillStyle=lt;x.fillRect(cx+3,top+3,4,186-top-6);
+    x.fillStyle='#0c182455';x.fillRect(cx+6,top+16,w-12,6);x.fillRect(cx+6,186-26,w-12,4);
+  }
+  // leaning case
+  x.save();x.translate(158,186);x.rotate(0.32);
+  x.fillStyle='#66d17a';x.beginPath();x.roundRect(0,-112,32,112,5);x.fill();
+  x.fillStyle='#a3e8b2';x.fillRect(3,-109,4,106);
+  x.fillStyle='#0c182455';x.fillRect(6,-96,20,6);x.fillRect(6,-26,20,4);
+  x.restore();
+  // shelf
+  x.fillStyle='#0c1824';x.beginPath();x.roundRect(36,186,184,16,6);x.fill();
+  x.fillStyle='#e9eff4';x.beginPath();x.roundRect(36,184,184,10,5);x.fill();
+  // star badge (rating)
+  x.fillStyle='#ffd166';x.beginPath();
+  for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,rr=i%2?11:26;x.lineTo(196+rr*Math.cos(a),62+rr*Math.sin(a))}
+  x.closePath();x.fill();
+  x.strokeStyle='#0c1824';x.lineWidth=4;x.lineJoin='round';x.stroke();
   return c.toDataURL('image/png');
 }
 const desktop=await window.claude?.use?.('desktop').catch?.(()=>null);
