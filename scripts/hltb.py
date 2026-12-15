@@ -11,6 +11,9 @@ STRIP = re.compile(r"\s*[-:–]?\s*\(?(game of the year|goty|definitive|complete
                    r"anniversary|deluxe|ultimate|gold|special|collector'?s|legendary|premium|standard)( edition)?\)?\s*$", re.I)
 
 
+MIN_SIM = 0.62  # below this the name alone is too different: better no time than a wrong one
+
+
 def clean(n):
     n = re.sub(r'[™®©]', '', n)
     return STRIP.sub('', n).strip()
@@ -45,7 +48,7 @@ def pick(results, game):
     if best is None:
         return None
     s, r = best
-    if s < 0.55:
+    if s < 0.55 or sim(game['name'], r.game_name) < MIN_SIM:
         return None
     j = r.json_content
     h = lambda x: round(x / 3600, 1) if x else None

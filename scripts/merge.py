@@ -1,5 +1,7 @@
 """Merge library + HLTB into site/games.json, classifying each game by style and mechanics from Steam tags."""
-import json, os
+import json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from hltb import MIN_SIM
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 D = os.path.join(ROOT, 'data')
@@ -78,6 +80,8 @@ def main():
     rows = []
     for g in lib:
         h = hl.get(str(g['id'])) or {}
+        if h.get('sim', 1) < MIN_SIM:  # doubtful match from an older run
+            h = {}
         mp_only = 'Massively Multiplayer' in g['tags'][:8] or ('Multiplayer' in g['tags'][:4] and 'Singleplayer' not in g['tags'])
         rows.append({
             'i': g['id'], 'n': g['name'], 's': style_for(g['tags']),
