@@ -1,0 +1,320 @@
+//! HowLongToBeat lookups. HowLongToBeat has no official API: this follows what its own site does
+//! (the same flow as the community library `howlongtobeatpy`): find the search endpoint in the
+//! site's scripts, get a short-lived token from `<endpoint>/init`, then POST the search.
+//! Be gentle: one request at a time with pauses; too many requests get HTTP 429.
+
+use regex::Regex;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+const BASE: &str = "https://howlongtobeat.com/";
+const USER_AGENT: &str = concat!(
+    "estante-steam/",
+    env!("CARGO_PKG_VERSION"),
+    " (+https://github.com/FelipeFares/steam-biblioteca)"
+);
+/// Below this the names are too different: better no time than a wrong one.
+pub const MIN_SIM: f64 = 0.62;
+
+/// One cached result, in the same shape as the Python scripts' data/hltb.json.
+#[derive(Debug, Clone, Serialize, Deserialize, Default)]
+pub struct Entry {
+    pub hltb_id: Option<i64>,
+    pub hltb_name: Option<String>,
+    pub sim: Option<f64>,
+    pub main: Option<f64>,
+    pub plus: Option<f64>,
+    pub full: Option<f64>,
+    pub mp: Option<f64>,
+    pub co: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<bool>,
+}
+
+#[derive(Debug)]
+pub enum SearchError {
+    /// HowLongToBeat asked us to slow down, or the token expired: wait and retry.
+    Retry(String),
+    Fatal(String),
+}
+
+struct Token {
+    token: String,
+    key: Option<String>,
+    val: Option<String>,
+    at: Instant,
+}
+
+pub struct Client {
+    http: reqwest::Client,
+    search_url: Option<String>,
+    token: Option<Token>,
+}
+
+impl Client {
+    pub fn new() -> Result<Self, String> {
+        let http = reqwest::Client::builder()
+            .user_agent(USER_AGENT)
+            .cookie_store(true)
+            .timeout(Duration::from_secs(60))
+            .build()
+            .map_err(|e| e.to_string())?;
+        Ok(Client { http, search_url: None, token: None })
+    }
+
+    /// The search endpoint, read from the site's JavaScript (it moves now and then).
+    async fn search_url(&mut self) -> String {
+        if let Some(u) = &self.search_url {
+            return u.clone();
+        }
+        let mut found = None;
+        if let Ok(r) = self.http.get(BASE).header("Referer", BASE).send().await {
+            if let Ok(html) = r.text().await {
+                let src = Regex::new(r#"<script[^>]+src="([^"]*/_next/static/chunks/[^"]+)""#).unwrap();
+                let post = Regex::new(
+                    r#"(?is)fetch\s*\(\s*["']/api/([a-zA-Z0-9_/]+)[^"']*["']\s*,\s*\{[^}]*method:\s*["']POST["'][^}]*\}"#,
+                )
+                .unwrap();
+                for c in src.captures_iter(&html) {
+                    let u = c[1].to_string();
+                    let url = if u.starts_with("http") { u } else { format!("{}{}", BASE.trim_end_matches('/'), u) };
+                    let Ok(r) = self.http.get(&url).header("Referer", BASE).send().await else { continue };
+                    let Ok(js) = r.text().await else { continue };
+                    if let Some(m) = post.captures(&js) {
+                        found = Some(format!("api/{}", m[1].trim_end_matches('/')));
+                        break;
+                    }
+                }
+            }
+        }
+        let u = found.unwrap_or_else(|| "api/s".to_string());
+        self.search_url = Some(u.clone());
+        u
+    }
+
+    async fn token(&mut self) -> Result<(String, Option<String>, Option<String>), SearchError> {
+        if let Some(t) = &self.token {
+            if t.at.elapsed() < Duration::from_secs(240) {
+                return Ok((t.token.clone(), t.key.clone(), t.val.clone()));
+            }
+        }
+        let url = format!("{BASE}{}/init", self.search_url().await);
+        let ms = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_millis();
+        let r = self
+            .http
+            .get(&url)
+            .query(&[("t", ms.to_string())])
+            .header("Referer", BASE)
+            .send()
+            .await
+            .map_err(|e| SearchError::Retry(e.to_string()))?;
+        if !r.status().is_success() {
+            return Err(SearchError::Retry(format!("token: HTTP {}", r.status())));
+        }
+        let j: Value = r.json().await.map_err(|e| SearchError::Retry(e.to_string()))?;
+        let mut t = Token { token: j["token"].as_str().unwrap_or_default().to_string(), key: None, val: None, at: Instant::now() };
+        if let Some(o) = j.as_object() {
+            for (k, v) in o {
+                let s = v.as_str().map(str::to_string).unwrap_or_else(|| v.to_string());
+                let l = k.to_lowercase();
+                if l.contains("key") {
+                    t.key = Some(s);
+                } else if l.contains("val") {
+                    t.val = Some(s);
+                }
+            }
+        }
+        let out = (t.token.clone(), t.key.clone(), t.val.clone());
+        self.token = Some(t);
+        Ok(out)
+    }
+
+    /// Raw search results (the "data" array of HowLongToBeat's answer).
+    pub async fn search(&mut self, name: &str) -> Result<Vec<Value>, SearchError> {
+        let (token, key, val) = self.token().await?;
+        let mut payload = json!({
+            "searchType": "games",
+            "searchTerms": name.split_whitespace().collect::<Vec<_>>(),
+            "searchPage": 1,
+            "size": 20,
+            "searchOptions": {
+                "games": {
+                    "userId": 0, "platform": "", "sortCategory": "popular", "rangeCategory": "main",
+                    "rangeTime": {"min": 0, "max": 0},
+                    "gameplay": {"perspective": "", "flow": "", "genre": "", "difficulty": ""},
+                    "rangeYear": {"max": "", "min": ""},
+                    "modifier": ""
+                },
+                "users": {"sortCategory": "postcount"},
+                "lists": {"sortCategory": "follows"},
+                "filter": "", "sort": 0, "randomizer": 0
+            },
+            "useCache": true
+        });
+        if let (Some(k), Some(v)) = (&key, &val) {
+            payload[k] = json!(v);
+        }
+        let url = format!("{BASE}{}", self.search_url().await);
+        let mut req = self
+            .http
+            .post(&url)
+            .header("Referer", BASE)
+            .header("Origin", BASE)
+            .header("x-auth-token", token);
+        if let (Some(k), Some(v)) = (key, val) {
+            req = req.header("x-hp-key", k).header("x-hp-val", v);
+        }
+        let r = req.json(&payload).send().await.map_err(|e| SearchError::Retry(e.to_string()))?;
+        if !r.status().is_success() {
+            self.token = None;
+            if r.status().as_u16() == 404 {
+                self.search_url = None; // the endpoint moved: look for it again
+            }
+            return Err(SearchError::Retry(format!("HTTP {}", r.status())));
+        }
+        let j: Value = r.json().await.map_err(|e| SearchError::Fatal(e.to_string()))?;
+        Ok(j["data"].as_array().cloned().unwrap_or_default())
+    }
+}
+
+/// Edition words dropped before searching ("Game of the Year Edition", "Remastered"...).
+pub fn clean(n: &str) -> String {
+    let n: String = n.chars().filter(|c| !matches!(c, '™' | '®' | '©')).collect();
+    let strip = Regex::new(
+        r"(?i)\s*[-:–]?\s*\(?(game of the year|goty|definitive|complete|enhanced|remastered|director'?s cut|anniversary|deluxe|ultimate|gold|special|collector'?s|legendary|premium|standard)( edition)?\)?\s*$",
+    )
+    .unwrap();
+    strip.replace(&n, "").trim().to_string()
+}
+
+fn norm(n: &str) -> String {
+    let re = Regex::new(r"[^a-z0-9]+").unwrap();
+    re.replace_all(&clean(n).to_lowercase(), " ").trim().to_string()
+}
+
+/// Ratcliff/Obershelp similarity, like Python's difflib.SequenceMatcher.ratio().
+fn ratio(a: &[char], b: &[char]) -> f64 {
+    fn matched(a: &[char], b: &[char]) -> usize {
+        if a.is_empty() || b.is_empty() {
+            return 0;
+        }
+        // longest common substring
+        let (mut best, mut ai, mut bi) = (0, 0, 0);
+        let mut prev = vec![0usize; b.len() + 1];
+        for i in 1..=a.len() {
+            let mut cur = vec![0usize; b.len() + 1];
+            for j in 1..=b.len() {
+                if a[i - 1] == b[j - 1] {
+                    cur[j] = prev[j - 1] + 1;
+                    if cur[j] > best {
+                        best = cur[j];
+                        ai = i - best;
+                        bi = j - best;
+                    }
+                }
+            }
+            prev = cur;
+        }
+        if best == 0 {
+            return 0;
+        }
+        best + matched(&a[..ai], &b[..bi]) + matched(&a[ai + best..], &b[bi + best..])
+    }
+    let total = a.len() + b.len();
+    if total == 0 {
+        return 1.0;
+    }
+    2.0 * matched(a, b) as f64 / total as f64
+}
+
+/// Case- and punctuation-insensitive similarity; a full prefix match (subtitle added) counts as close.
+pub fn sim(a: &str, b: &str) -> f64 {
+    let (a, b) = (norm(a), norm(b));
+    let mut s = ratio(&a.chars().collect::<Vec<_>>(), &b.chars().collect::<Vec<_>>());
+    if !a.is_empty() && (b.starts_with(&format!("{a} ")) || a.starts_with(&format!("{b} "))) {
+        s = s.max(0.8);
+    }
+    s
+}
+
+/// Picks the result that is this game, or None when no result is close enough.
+pub fn pick(results: &[Value], name: &str, year: Option<i32>) -> Option<Entry> {
+    let mut best: Option<(f64, &Value)> = None;
+    for r in results {
+        if r["game_type"].as_str().unwrap_or("game") != "game" {
+            continue; // DLCs and mods
+        }
+        let rn = r["game_name"].as_str().unwrap_or_default();
+        let mut s = sim(name, rn);
+        let yr = r["release_world"].as_i64().or_else(|| r["release_world"].as_str().and_then(|x| x.parse().ok()));
+        if let (Some(y), Some(ry)) = (year, yr) {
+            if (ry - y as i64).abs() <= 1 {
+                s += 0.15;
+            }
+        }
+        if best.map_or(true, |(b, _)| s > b) {
+            best = Some((s, r));
+        }
+    }
+    let (s, r) = best?;
+    let rn = r["game_name"].as_str().unwrap_or_default();
+    let base = sim(name, rn);
+    if s < 0.55 || base < MIN_SIM {
+        return None;
+    }
+    let h = |k: &str| r[k].as_f64().filter(|x| *x > 0.0).map(|x| (x / 360.0).round() / 10.0);
+    Some(Entry {
+        hltb_id: r["game_id"].as_i64(),
+        hltb_name: Some(rn.to_string()),
+        sim: Some((base * 100.0).round() / 100.0),
+        main: h("comp_main"),
+        plus: h("comp_plus"),
+        full: h("comp_100"),
+        mp: h("invested_mp"),
+        co: h("invested_co"),
+        error: None,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn similarity_matches_python() {
+        assert!((sim("FINAL FANTASY XIII", "Final Fantasy XIII") - 1.0).abs() < 1e-9);
+        assert!((sim("Wantless", "Wantless: Solace at World's End") - 0.8).abs() < 1e-9);
+        let s = sim("FINAL FANTASY XIII", "Lightning Returns: Final Fantasy XIII");
+        assert!((s - 0.67).abs() < 0.01, "{s}");
+        assert_eq!(clean("Portal 2 - Game of the Year Edition"), "Portal 2");
+    }
+
+    /// Talks to the real site. Run with: cargo test live_search -- --ignored
+    #[test]
+    #[ignore]
+    fn live_search() {
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        rt.block_on(async {
+            let mut c = Client::new().unwrap();
+            let rs = c.search("Hollow Knight").await.map_err(|e| format!("{e:?}")).unwrap();
+            let e = pick(&rs, "Hollow Knight", Some(2017)).expect("Hollow Knight");
+            assert_eq!(e.hltb_name.as_deref(), Some("Hollow Knight"));
+            assert!(e.main.unwrap() > 20.0, "{e:?}");
+            tokio::time::sleep(Duration::from_millis(800)).await;
+            let rs = c.search("Celeste").await.map_err(|e| format!("{e:?}")).unwrap();
+            assert!(pick(&rs, "Celeste", Some(2018)).is_some());
+        });
+    }
+
+    #[test]
+    fn picks_game_not_dlc() {
+        let rs = vec![
+            json!({"game_id": 1, "game_name": "Hell Yeah! Wrath of the Dead Rabbit - Virtual Rabbit Missions DLC", "game_type": "dlc", "comp_main": 14400}),
+            json!({"game_id": 2, "game_name": "Hell Yeah! Wrath of the Dead Rabbit", "game_type": "game", "comp_main": 27360, "release_world": 2012}),
+        ];
+        let e = pick(&rs, "Hell Yeah!", Some(2012)).unwrap();
+        assert_eq!(e.hltb_id, Some(2));
+        assert_eq!(e.main, Some(7.6));
+    }
+}

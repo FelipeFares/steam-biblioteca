@@ -1,0 +1,49 @@
+name: Release
+
+# Builds the Windows installers and attaches them to a GitHub release.
+# Run it by pushing a tag such as v0.1.0, or by hand from the Actions tab.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
+
+      - run: npm ci
+
+      - run: cargo test --manifest-path src-tauri/Cargo.toml
+
+      - uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: app
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseName: Minha estante Steam ${{ github.ref_type == 'tag' && github.ref_name || 'v__VERSION__' }}
+          releaseBody: |
+            Baixe o instalador `.exe` (ou o `.msi`) abaixo e abra o app. Na primeira vez ele lê a sua biblioteca Steam e busca a duração de cada jogo no HowLongToBeat, um por vez: numa biblioteca grande isso pode levar mais de uma hora.
+            O Windows pode avisar que o app não é de um editor conhecido (ele não é assinado): clique em "Mais informações" e "Executar assim mesmo".
+          releaseDraft: false
+          prerelease: false
