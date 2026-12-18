@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minha estante Steam</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0e1923;--panel:#152432;--line:#24394b;--ink:#e9eff4;--mute:#9fb2c2;--blue:#66c0f4;--hot:#ff6b4a;--gold:#ffd166}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(28px,3.4vw,38px);margin-bottom:6px}
+a{color:var(--blue)}
+.band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.lead{color:var(--mute);max-width:70ch;margin:8px 0 0}
+nav{position:sticky;top:0;z-index:5;background:#0b141ccc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px 18px;align-items:center;flex-wrap:wrap;padding:10px max(5vw,16px)}
+nav b{font-family:"Barlow Condensed";font-size:21px;margin-right:auto}
+nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 4px}
+nav a:hover{color:var(--blue)}
+.appbtn{font:600 15px Barlow;background:var(--hot);color:#1a0b06;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+.appbtn.alt{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
+.mark{font:600 13px Barlow;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:32px;cursor:pointer;margin:6px 6px 0 0}
+.mark:hover{border-color:var(--blue)}
+.mk{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}
+.mk select{min-height:32px;padding:4px 6px;font-size:14px}
+.mk .mark{margin:0}
+.play{font:600 13px Barlow;background:var(--blue);color:#06202f;border:0;border-radius:6px;padding:6px 10px;min-height:32px;cursor:pointer;margin-top:6px}
+#appstat{color:var(--mute);font-size:14px}
+.hero{background:radial-gradient(1200px 500px at 80% -10%,#1d3a55 0,transparent 70%),var(--bg)}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 34px;margin:22px 0 18px}
+.kpi b{display:block;font:700 clamp(28px,3.6vw,40px)/1 "Barlow Condensed";color:var(--ink)}
+.kpi span{color:var(--mute);font-size:14px}
+.kpi.hot b{color:var(--hot)}
+.chart{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px}
+canvas{display:block;width:100%;height:clamp(360px,52vh,560px)}
+#tip{position:absolute;pointer-events:none;background:#08111a;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;max-width:260px;display:none;z-index:2}
+#tip b{display:block;font-size:15px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font:500 14px Barlow;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:8px 12px;min-height:40px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+.chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chip:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.note{color:var(--mute);font-size:13px;margin-top:10px}
+.styles{display:grid;gap:4px;margin-top:20px}
+.srow{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.5em 5.5em;gap:12px;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:left;width:100%}
+.srow:hover,.srow[aria-pressed=true]{background:var(--panel)}
+.srow .bar{height:14px;border-radius:4px;background:var(--line);position:relative}
+.srow .bar span{position:absolute;inset:0 auto 0 0;border-radius:4px}
+.srow em{font-style:normal;color:var(--mute);font-size:14px;text-align:right}
+.srow strong{text-align:right;font-weight:600}
+.shead{color:var(--mute);font-size:13px;cursor:default}
+.shead:hover{background:none}
+.picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:20px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.card h3{font-size:22px}
+.card h3 a{color:var(--ink);text-decoration:none}
+.card h3 a:hover{color:var(--blue)}
+.meta{display:flex;gap:8px 14px;flex-wrap:wrap;color:var(--mute);font-size:14px;align-items:center}
+.mc{font:700 17px "Barlow Condensed";padding:2px 7px;border-radius:5px;color:#0e1923}
+.tags{display:flex;flex-wrap:wrap;gap:4px}
+.tags span{font-size:13px;background:#0e1923;border:1px solid var(--line);border-radius:5px;padding:1px 7px;color:var(--mute)}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:18px}
+label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
+input,select{font:16px Barlow;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+.bar2{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 8px;color:var(--mute)}
+.btn{font:600 15px Barlow;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
+.btn:disabled{opacity:.4;cursor:default}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse}
+th{font-weight:600;color:var(--mute);font-size:13px;text-align:left;padding:8px;border-bottom:1px solid var(--line)}
+td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n{text-align:right;white-space:nowrap}
+th.n{text-align:right}
+td a{color:var(--ink);font-weight:600;text-decoration:none}
+td a:hover{color:var(--blue)}
+.sdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.dim{color:var(--mute)}
+footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+footer p{max-width:80ch}
+@media(max-width:600px){.srow{grid-template-columns:minmax(0,1fr) 3.5em 4.5em}.srow .bar{grid-column:1/-1;order:5}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<nav><div class="wrap"><b>Minha estante Steam</b><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#proximos">O que jogar</a><a href="#lista">Lista completa</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></span></div></nav>
+
+<header class="band hero" id="mapa"><div class="wrap">
+  <h1 id="headline">Carregando sua biblioteca…</h1>
+  <p class="lead">Cada ponto é um jogo seu (próprio ou da Família Steam): para a direita, mais horas para zerar a história principal; para cima, maior nota no Metacritic. Clique num estilo para destacá-lo; clique num ponto para achá-lo na lista.</p>
+  <div class="kpis" id="kpis"></div>
+  <div class="chart"><canvas id="cv" aria-label="Gráfico de nota Metacritic por horas de jogo"></canvas><div id="tip"></div></div>
+  <div class="chips" id="legend"></div>
+  <p class="note" id="mapnote"></p>
+</div></header>
+
+<section class="band" id="estilos"><div class="wrap">
+  <h2 id="sthead">Estilos de jogo</h2>
+  <p class="lead">Cada jogo foi classificado pelo estilo que domina suas tags da Steam. A barra mostra quantos jogos você tem; ao lado, a nota média no Metacritic e a mediana de horas da campanha. Clique para filtrar todo o site.</p>
+  <div class="styles" id="styles"></div>
+</div></section>
+
+<section class="band" id="proximos" style="background:#0b141c"><div class="wrap">
+  <h2>O que jogar a seguir</h2>
+  <p class="lead" id="picklead">Jogos que você ainda não abriu, com nota alta e campanha curta o bastante para terminar. Respeita o estilo e os filtros escolhidos.</p>
+  <div class="chips" id="pickmode"></div>
+  <div class="picks" id="picks"></div>
+</div></section>
+
+<section class="band" id="lista"><div class="wrap">
+  <h2>Lista completa</h2>
+  <div class="filters">
+    <label>Buscar<input id="q" type="search" placeholder="Nome do jogo"></label>
+    <label>Estilo<select id="fs"></select></label>
+    <label>Mecânica<select id="fm"></select></label>
+    <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option></select></label>
+    <label>Nota mínima (Metacritic)<select id="fn"><option value="0">Qualquer</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option><option value="90">90+</option><option value="-1">Sem nota</option></select></label>
+    <label>Já jogado?<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei</option></select></label>
+    <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="y">Mais recentes</option><option value="n">Nome</option></select></label>
+  </div>
+  <div class="bar2"><span id="count"></span><button class="btn" id="reset" type="button">Limpar filtros</button></div>
+  <div class="scroll"><table class="stack"><thead><tr><th>Jogo</th><th>Estilo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span>. <span id="marknote">Jogos marcados como “Já joguei” ficam salvos neste navegador.</span></p>
+</div></footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const PAL=['#ff6b4a','#f28c28','#ffd166','#c9e265','#66d17a','#2ec4b6','#4cc9f0','#66c0f4','#4895ef','#7b8cff','#b28dff','#e07be0','#ff7aa8','#d4a373','#a3b18a','#90e0ef','#ffb4a2','#e9c46a','#8ecae6','#cdb4db','#b8c0ff'];
+const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace('.',','):Math.round(h))+' h';
+const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
+const st={style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos'};
+let S=[],G=[],pts=[];
+const E=window.estante={canPlay:false,play:null};
+const M=E.marks=new Map();
+const pl=g=>g.p>0||M.has(g.i);
+const WHERE=['Fora da Steam','PS5','PS4','PS3 ou anterior','Xbox','Nintendo','Celular','Antes de ter Steam','Outro'];
+try{Object.assign(st,JSON.parse(localStorage.getItem('estante')||'{}'),{page:0})}catch(e){}
+const save=()=>{try{localStorage.setItem('estante',JSON.stringify(st))}catch(e){}};
+
+function pass(g,skip){
+  if(st.style>=0&&g.s!==st.style)return false;
+  if(skip==='style')return true;
+  if(st.mech&&!g.m.includes(st.mech)&&!g.w.includes(st.mech))return false;
+  if(st.q&&!g.n.toLowerCase().includes(st.q.toLowerCase()))return false;
+  if(st.hr==='none'){if(g.h)return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
+  if(st.min===-1){if(g.mc)return false}else if(st.min&&!(g.mc>=st.min))return false;
+  if(st.played==='0'&&pl(g))return false;
+  if(st.played==='1'&&!pl(g))return false;
+  return true;
+}
+
+function kpis(){
+  const both=G.filter(g=>g.mc&&g.h);
+  const gems=both.filter(g=>g.mc>=85&&g.h<=12);
+  const unpl=G.filter(g=>!pl(g)).length;
+  const tot=G.reduce((a,g)=>a+(g.h&&!pl(g)?g.h:0),0);
+  $('#headline').textContent=`${gems.length} jogos excelentes da sua biblioteca terminam em menos de 12 horas`;
+  const K=[[G.length.toLocaleString('pt-BR'),'jogos na biblioteca'],[G.filter(g=>g.mc).length.toLocaleString('pt-BR'),'com nota no Metacritic'],[G.filter(g=>g.h).length.toLocaleString('pt-BR'),'com duração conhecida'],[unpl.toLocaleString('pt-BR'),'nunca abertos'],[Math.round(tot).toLocaleString('pt-BR')+' h','de campanha ainda por jogar',1]];
+  $('#kpis').innerHTML=K.map(k=>`<div class="kpi${k[2]?' hot':''}"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+  $('#mapnote').textContent=`${both.length.toLocaleString('pt-BR')} jogos têm nota e duração ao mesmo tempo e aparecem no gráfico. Pontos com anel branco você já jogou.`;
+}
+
+function legend(){
+  const n=S.map((_,i)=>G.filter(g=>g.s===i&&g.mc&&g.h).length);
+  $('#legend').innerHTML=`<button class="chip" data-s="-1" aria-pressed="${st.style<0}">Todos</button>`+S.map((s,i)=>`<button class="chip" data-s="${i}" aria-pressed="${st.style===i}"><i style="background:${PAL[i]}"></i>${esc(s[1])} <span class="dim">${n[i]}</span></button>`).join('');
+}
+
+const cv=$('#cv'),tip=$('#tip');
+const X0=Math.log10(0.5),X1=Math.log10(250),Y0=35,Y1=100;
+function draw(){
+  const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;
+  cv.width=r.width*d;cv.height=r.height*d;
+  const c=cv.getContext('2d');c.scale(d,d);
+  const W=r.width,H=r.height,L=38,B=30,T=10,R=10;
+  const x=h=>L+(Math.log10(Math.max(h,0.5))-X0)/(X1-X0)*(W-L-R);
+  const y=v=>T+(Y1-v)/(Y1-Y0)*(H-T-B);
+  c.font='13px Barlow,sans-serif';c.fillStyle='#9fb2c2';c.strokeStyle='#24394b';c.lineWidth=1;
+  for(const h of [1,2,5,10,20,50,100,200]){c.beginPath();c.moveTo(x(h),T);c.lineTo(x(h),H-B);c.stroke();c.textAlign='center';c.fillText(h+' h',x(h),H-10)}
+  for(let v=40;v<=100;v+=10){c.beginPath();c.moveTo(L,y(v));c.lineTo(W-R,y(v));c.stroke();c.textAlign='right';c.fillText(v,L-6,y(v)+4)}
+  // quadrant labels in clear space
+  c.font='600 15px "Barlow Condensed",sans-serif';c.fillStyle='#ffffff55';
+  c.textAlign='left';c.fillText('Curtos e aclamados',L+8,y(98.5));
+  c.textAlign='right';c.fillText('Épicos aclamados',W-R-8,y(98.5));
+  c.textAlign='left';c.fillText('Curtos e fracos',L+8,y(38));
+  c.textAlign='right';c.fillText('Longos e fracos',W-R-8,y(38));
+  c.strokeStyle='#ff6b4a66';c.setLineDash([4,4]);c.beginPath();c.moveTo(x(12),T);c.lineTo(x(12),H-B);c.moveTo(L,y(85));c.lineTo(W-R,y(85));c.stroke();c.setLineDash([]);
+  pts=[];
+  const list=G.filter(g=>g.mc&&g.h&&pass(g,'style')||(g.mc&&g.h&&st.style<0&&false));
+  const all=G.filter(g=>g.mc&&g.h);
+  const on=new Set(G.filter(g=>g.mc&&g.h&&pass(g)).map(g=>g.i));
+  for(const g of all){
+    const px=x(g.h)+((g.i%7)-3)*0.6,py=y(g.mc)+((g.i%5)-2)*0.6,a=on.has(g.i);
+    if(a)pts.push([px,py,g]);
+    c.globalAlpha=a?0.9:0.08;c.fillStyle=PAL[g.s];
+    c.beginPath();c.arc(px,py,a?4:3,0,7);c.fill();
+    if(a&&pl(g)){c.strokeStyle='#fff';c.lineWidth=1.2;c.stroke()}
+  }
+  c.globalAlpha=1;
+}
+const ro=new ResizeObserver(draw);ro.observe(cv);
+function near(e){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let b=null,bd=100;for(const p of pts){const d=(p[0]-mx)**2+(p[1]-my)**2;if(d<bd){bd=d;b=p}}return b}
+cv.addEventListener('mousemove',e=>{const p=near(e);if(!p){tip.style.display='none';return}const g=p[2];
+  tip.innerHTML=`<b>${esc(g.n)}</b>${esc(S[g.s][1])}<br>Metacritic ${g.mc} · campanha ${fmtH(g.h)}${g.hf?' · 100% '+fmtH(g.hf):''}${g.p?'<br>Você jogou '+fmtH(g.p):M.has(g.i)?'<br>Já jogou ('+esc(M.get(g.i))+')':''}`;
+  tip.style.display='block';const cw=cv.parentNode.clientWidth;tip.style.left=Math.min(p[0]+18,cw-270)+'px';tip.style.top=(p[1]+16)+'px'});
+cv.addEventListener('mouseleave',()=>tip.style.display='none');
+cv.addEventListener('click',e=>{const p=near(e);if(!p)return;st.q=p[2].n;$('#q').value=st.q;st.page=0;render();$('#lista').scrollIntoView({behavior:'smooth'})});
+
+const med=a=>{if(!a.length)return null;a=[...a].sort((x,y)=>x-y);return a[a.length>>1]};
+function styles(){
+  const rows=S.map((s,i)=>{const g=G.filter(x=>x.s===i);const m=g.filter(x=>x.mc);return{i,name:s[1],n:g.length,mc:m.length?Math.round(m.reduce((a,x)=>a+x.mc,0)/m.length):null,h:med(g.filter(x=>x.h&&!x.mp).map(x=>x.h))}}).sort((a,b)=>b.n-a.n);
+  const max=rows[0].n;
+  const top=rows.filter(r=>r.mc).sort((a,b)=>b.mc-a.mc)[0];
+  $('#sthead').textContent=`Você coleciona mais ${rows[0].name.toLowerCase()}; o estilo com melhor nota média é ${top.name.toLowerCase()}`;
+  $('#styles').innerHTML=`<div class="srow shead"><span>Estilo</span><span>Jogos</span><em>Nota média</em><em>Campanha típica</em></div>`+rows.map(r=>`<button class="srow" type="button" data-s="${r.i}" aria-pressed="${st.style===r.i}"><span><i class="sdot" style="background:${PAL[r.i]}"></i>${esc(r.name)}</span><span class="bar"><span style="width:${r.n/max*100}%;background:${PAL[r.i]}"></span></span><strong>${r.mc??'—'}</strong><em>${r.h?fmtH(r.h):'—'} · ${r.n}</em></button>`).join('');
+}
+
+const MODES=[['curtos','Curtos e excelentes (até 12 h)'],['medios','Uma boa campanha (12 a 40 h)'],['longos','Épicos para mergulhar (40 h+)'],['esquecidos','Bem avaliados na Steam, sem Metacritic']];
+function picks(){
+  $('#pickmode').innerHTML=MODES.map(m=>`<button class="chip" data-m="${m[0]}" aria-pressed="${st.pick===m[0]}">${m[1]}</button>`).join('');
+  let L=G.filter(g=>!pl(g)&&pass(g));
+  if(st.pick==='curtos')L=L.filter(g=>g.mc&&g.h&&g.h<=12).sort((a,b)=>b.mc-a.mc||a.h-b.h);
+  else if(st.pick==='medios')L=L.filter(g=>g.mc&&g.h>12&&g.h<=40).sort((a,b)=>b.mc-a.mc);
+  else if(st.pick==='longos')L=L.filter(g=>g.mc&&g.h>40).sort((a,b)=>b.mc-a.mc);
+  else L=L.filter(g=>!g.mc&&g.st>=90).sort((a,b)=>b.st-a.st||(a.h||99)-(b.h||99));
+  L=L.slice(0,12);
+  $('#picks').innerHTML=L.length?L.map(card).join(''):'<p class="dim">Nenhum jogo não jogado combina com esses filtros.</p>';
+}
+function card(g){
+  return `<article class="card"><div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>
+  <h3><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a></h3>
+  <div class="meta">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span>Steam ${g.st}% positivas</span>`:''}${g.h?`<span>${fmtH(g.h)} de campanha</span>`:''}${g.hf?`<span>${fmtH(g.hf)} para 100%</span>`:''}</div>
+  <div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBtn(g)}</article>`;
+}
+
+const PER=50;
+const markBtn=g=>M.has(g.i)?`<span class="mk">Já joguei em <select data-where="${g.i}" aria-label="Onde jogou">${WHERE.map(w=>`<option${w===M.get(g.i)?' selected':''}>${esc(w)}</option>`).join('')}</select><button class="mark" type="button" data-unmark="${g.i}">Desfazer</button></span>`:g.p>0?'':`<button class="mark" type="button" data-mark="${g.i}">Já joguei</button>`;
+function setMark(id,w){if(w)M.set(id,w);else M.delete(id);E.saveMark&&E.saveMark(id,w);kpis();render()}
+E.refreshMarks=()=>{if(G.length){kpis();render()}};
+const playBtn=g=>E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
+function list(){
+  const val=g=>g.mc&&g.h?g.mc/Math.log2(g.h+2):-1;
+  const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
+  const L=G.filter(g=>pass(g)).sort(S2[st.sort]||S2.mc);
+  const pages=Math.max(1,Math.ceil(L.length/PER));st.page=Math.min(st.page,pages-1);
+  $('#count').textContent=`${L.length.toLocaleString('pt-BR')} jogos`;
+  $('#pageinfo').textContent=`Página ${st.page+1} de ${pages}`;
+  $('#prev').disabled=st.page===0;$('#next').disabled=st.page>=pages-1;
+  $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(g=>`<tr><td><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a>${g.y?' <span class="dim">'+g.y+'</span>':''}<div class="tags" style="margin-top:4px">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBtn(g)}</td><td><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</td><td class="n">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—'}</td><td class="n">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n">${g.hf?fmtH(g.hf):'—'}</td><td class="n">${g.p?fmtH(g.p):M.has(g.i)?esc(M.get(g.i)):'<span class="dim">nunca</span>'}</td></tr>`).join('');
+}
+
+function render(){save();legend();draw();picks();list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.style}
+const setStyle=i=>{st.style=st.style===i&&i>=0?-1:i;st.page=0;render()};
+document.addEventListener('click',e=>{const k=e.target.closest('[data-mark]');if(k){setMark(+k.dataset.mark,WHERE[0]);return}const u=e.target.closest('[data-unmark]');if(u){setMark(+u.dataset.unmark,null);return}const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){st.pick=m.dataset.m;render()}});
+document.addEventListener('change',e=>{const w=e.target.closest('[data-where]');if(w)setMark(+w.dataset.where,w.value)});
+const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>{st[k]=num?+e.target.value:e.target.value;st.page=0;render()});
+bind('#q','q');bind('#fs','style',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
+$('#prev').onclick=()=>{st.page--;list();$('#lista').scrollIntoView()};
+$('#next').onclick=()=>{st.page++;list();$('#lista').scrollIntoView()};
+$('#reset').onclick=()=>{Object.assign(st,{style:-1,mech:'',q:'',hr:'',min:0,played:'',page:0});sync();render()};
+function sync(){$('#q').value=st.q;$('#fs').value=st.style;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fo').value=st.sort}
+
+function load(d){
+  S=d.styles;G=d.games;
+  $('#upd').textContent=d.updated||'';
+  $('#fs').innerHTML='<option value="-1">Todos</option>'+S.map((s,i)=>`<option value="${i}">${esc(s[1])}</option>`).join('');
+  const cnt={};for(const g of G)for(const t of g.m.concat(g.w))cnt[t]=(cnt[t]||0)+1;
+  $('#fm').innerHTML='<option value="">Qualquer</option>'+Object.keys(cnt).filter(t=>cnt[t]>=5).sort((a,b)=>a.localeCompare(b,'pt')).map(t=>`<option>${esc(t)}</option>`).join('');
+  sync();kpis();styles();render();
+}
+E.load=load;E.render=render;
+
+}
+</script>
+<script>
+{
+const T=window.__TAURI__,E=window.estante,bar=document.querySelector('#appbar'),note=document.querySelector('#marknote');
+const invoke=T.core.invoke;
+const stat=t=>{let s=document.querySelector('#appstat');if(!s){s=document.createElement('span');s.id='appstat';bar.appendChild(s)}s.textContent=t};
+const fmtUpd=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
+const show=d=>{d.updated=fmtUpd(d);E.local=true;E.load(d)};
+E.canPlay=true;
+E.play=async(id,b)=>{const t=b.textContent;b.textContent='Abrindo…';try{await invoke('play',{id})}catch(e){stat(String(e))}setTimeout(()=>b.textContent=t,2500)};
+E.saveMark=(id,w)=>invoke('set_mark',{id,onde:w||null}).catch(e=>{note.textContent='Não consegui salvar a marcação: '+e});
+note.textContent='Jogos marcados como “Já joguei” ficam salvos neste computador.';
+const up=document.createElement('button');up.type='button';up.className='appbtn';up.textContent='Atualizar biblioteca';bar.appendChild(up);
+T.event.listen('progresso',ev=>{const p=ev.payload;stat(p.total?`${p.etapa}: ${p.feito} de ${p.total}`:p.etapa+'…')});
+async function refresh(){
+  up.disabled=true;
+  try{show(await invoke('refresh'));stat('Biblioteca atualizada')}
+  catch(e){stat('A atualização parou: '+e)}
+  up.disabled=false;
+}
+up.onclick=refresh;
+(async()=>{
+  try{const m=await invoke('get_marks');for(const [id,w] of Object.entries(m))E.marks.set(+id,w)}catch(e){}
+  const d=await invoke('load_games').catch(()=>null);
+  if(d){show(d);return}
+  document.querySelector('#headline').textContent='Lendo sua biblioteca pela primeira vez…';
+  stat('Na primeira vez, a busca de durações consulta um jogo por vez e pode levar mais de uma hora numa biblioteca grande. Pode deixar o app aberto.');
+  refresh();
+})();
+}
+</script>
+</body>
+</html>

@@ -55,6 +55,41 @@ def parse_appinfo(path):
     return apps
 
 
+def parse_appinfo_shard(path):
+    """v42 (Steam clients since December 2026): appcache/appinfo/appinfo_00..ff.vdf. A header, a table of
+    entries (app id, offset, size, length of the rest: usually 80 bytes in all), a string table, then each app's data: a 20-byte hash and
+    binary KeyValues whose keys index the string table."""
+    buf = open(path, 'rb').read()
+    magic, _uni, _shard, _n, count, tsize, nstr, sbytes = struct.unpack_from('<8I', buf, 0)
+    if magic != 0x0756442A:
+        raise ValueError(f'formato desconhecido em {path}')
+    sat = 0x2c + tsize
+    keys, p = [], sat
+    for _ in range(nstr):
+        e = buf.index(b'\x00', p); keys.append(buf[p:e].decode('utf-8', 'replace')); p = e + 1
+    base = sat + sbytes
+    apps = {}
+    p = 0x2c
+    for _ in range(count):
+        appid, off, size, rest = struct.unpack_from('<4I', buf, p)
+        p += 16 + rest  # entries are usually 80 bytes, but not always
+        data, _ = read_bvdf(buf, base + off + 20, keys)
+        apps[appid] = data.get('appinfo', data)
+    return apps
+
+
+def read_appinfo(steam):
+    d = os.path.join(steam, 'appcache', 'appinfo')
+    if os.path.isdir(d):
+        files = sorted(f for f in os.listdir(d) if f.startswith('appinfo_') and f.endswith('.vdf'))
+        if files:
+            apps = {}
+            for f in files:
+                apps.update(parse_appinfo_shard(os.path.join(d, f)))
+            return apps
+    return parse_appinfo(os.path.join(steam, 'appcache/appinfo.vdf'))
+
+
 def parse_packageinfo(path):
     buf = open(path, 'rb').read()
     magic, universe = struct.unpack_from('<II', buf, 0)
@@ -76,7 +111,7 @@ if __name__ == '__main__':
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'data', 'raw.json')
     os.makedirs(os.path.dirname(out), exist_ok=True)
     STEAM = steam_path()
-    apps = parse_appinfo(os.path.join(STEAM, 'appcache/appinfo.vdf'))
+    apps = read_appinfo(STEAM)
     pkgs = parse_packageinfo(os.path.join(STEAM, 'appcache/packageinfo.vdf'))
     json.dump({'apps': apps, 'packages': pkgs}, open(out, 'w', encoding='utf-8'))
     print(len(apps), 'apps', len(pkgs), 'packages')
