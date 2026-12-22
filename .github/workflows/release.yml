@@ -77,5 +77,5 @@ jobs:
             grep -q -- "$end\$" arquivos.txt || { echo "::error::Falta o arquivo $end"; exit 1; }
           done
           gh release download "$TAG" -p latest.json
-          jq -e --arg v "${TAG#v}" '.version == $v and (.platforms["windows-x86_64"] | .url != "" and .signature != "")' latest.json
+          jq -e --arg v "${TAG#v}" '.version == $v and (.platforms["windows-x86_64"] | (.url | length > 0) and (.signature | length > 0))' latest.json
           gh release edit "$TAG" --draft=false --latest
