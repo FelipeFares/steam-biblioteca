@@ -1,21 +1,26 @@
 name: Release
 
 # Builds the Windows installers and attaches them to a GitHub release.
-# Run it by pushing a tag such as v0.1.0. The release stays a draft, unseen by the installed
-# apps, until every file is up and checked.
+# Run it with the "Run workflow" button on the Actions page, which releases the version that is
+# on main, or by pushing a tag such as v0.1.0. The release stays a draft, unseen by the
+# installed apps, until every file is up and checked. Publishing it creates the tag if needed.
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
 
 permissions:
   contents: write
 
+# one release at a time: a second click waits, then stops because the version is already out
+concurrency:
+  group: release
+  cancel-in-progress: false
+
 jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 40
-    env:
-      TAG: ${{ github.ref_name }}
     defaults:
       run:
         working-directory: app
@@ -24,11 +29,23 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Conferir se a tag é a versão do app
+      - name: Conferir a versão
         shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          version=$(jq -r .version src-tauri/tauri.conf.json)
-          [ "$TAG" = "v$version" ] || { echo "::error::A tag é $TAG, mas o app é $version"; exit 1; }
+          tag=v$(jq -r .version src-tauri/tauri.conf.json)
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Escolha a branch main para publicar, e não $GITHUB_REF_NAME"; exit 1; }
+            refs=$(gh api "repos/$GH_REPO/git/matching-refs/tags/$tag" --jq '.[].ref')
+            if grep -qxF "refs/tags/$tag" <<< "$refs"; then
+              echo "::error::A versão $tag já existe. Mude a versão do app antes de publicar"; exit 1
+            fi
+          else
+            [ "$GITHUB_REF_NAME" = "$tag" ] || { echo "::error::A tag é $GITHUB_REF_NAME, mas o app é $tag"; exit 1; }
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v7
         with:
@@ -78,4 +95,4 @@ jobs:
           done
           gh release download "$TAG" -p latest.json
           jq -e --arg v "${TAG#v}" '.version == $v and (.platforms["windows-x86_64"] | (.url | length > 0) and (.signature | length > 0))' latest.json
-          gh release edit "$TAG" --draft=false --latest
+          gh release edit "$TAG" --target "$GITHUB_SHA" --draft=false --latest
