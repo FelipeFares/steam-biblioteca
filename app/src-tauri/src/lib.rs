@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, FileDialogBuilder};
 use tauri_plugin_updater::UpdaterExt;
 
 /// Set while a refresh runs, so two never write the same files at once.
@@ -198,10 +198,19 @@ fn backup_dir(app: AppHandle) -> Result<Option<PathBuf>, String> {
     Ok(read_json::<Config>(&data_dir(&app)?.join("config.json")).backup_dir)
 }
 
+/// A file dialog attached to the main window, so it never opens behind it.
+fn file_dialog(app: &AppHandle) -> FileDialogBuilder<tauri::Wry> {
+    let d = app.dialog().file();
+    match app.get_webview_window("main") {
+        Some(w) => d.set_parent(&w),
+        None => d,
+    }
+}
+
 /// Asks for the backup folder and makes the first copy there. None when the user cancels.
 #[tauri::command]
 async fn choose_backup_dir(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Option<PathBuf>, String> {
-    let Some(picked) = app.dialog().file().set_title("Pasta para a cópia de segurança").blocking_pick_folder() else {
+    let Some(picked) = file_dialog(&app).set_title("Pasta para a cópia de segurança").blocking_pick_folder() else {
         return Ok(None);
     };
     let dest = picked.into_path().map_err(|e| e.to_string())?;
@@ -220,7 +229,7 @@ fn stop_backup(app: AppHandle) -> Result<(), String> {
 /// Saves the marks to a file the user picks. None when the user cancels.
 #[tauri::command]
 async fn export_marks(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Option<PathBuf>, String> {
-    let picked = app.dialog().file().add_filter("Estante", &["json"]).set_file_name("minha-estante.json").blocking_save_file();
+    let picked = file_dialog(&app).add_filter("Estante", &["json"]).set_file_name("minha-estante.json").blocking_save_file();
     let Some(picked) = picked else { return Ok(None) };
     let path = picked.into_path().map_err(|e| e.to_string())?;
     let _held = lock.0.lock().map_err(|e| e.to_string())?;
@@ -237,7 +246,7 @@ struct Imported {
 /// Merges a file made by export or backup. None when the user cancels.
 #[tauri::command]
 async fn import_marks(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Option<Imported>, String> {
-    let Some(picked) = app.dialog().file().add_filter("Estante", &["json"]).blocking_pick_file() else {
+    let Some(picked) = file_dialog(&app).add_filter("Estante", &["json"]).blocking_pick_file() else {
         return Ok(None);
     };
     let bytes = std::fs::read(picked.into_path().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;

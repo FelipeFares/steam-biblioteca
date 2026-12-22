@@ -33,6 +33,8 @@ jobs:
 
       - run: npm ci
 
+      - run: npm test
+
       - run: cargo test --manifest-path src-tauri/Cargo.toml
 
       - uses: tauri-apps/tauri-action@v0
