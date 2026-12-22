@@ -9,6 +9,7 @@
 <style>
 :root{color-scheme:dark;--bg:#0e1923;--panel:#152432;--line:#24394b;--ink:#e9eff4;--mute:#9fb2c2;--blue:#66c0f4;--hot:#ff6b4a;--gold:#ffd166}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html{scroll-padding-top:72px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
@@ -137,6 +138,8 @@ footer p{max-width:80ch}
   <p class="appmsg" id="hojemsg" role="status"></p>
   <div class="picks" id="hojep" style="margin-top:8px"></div>
   <div class="revbar" id="revbar" hidden><span id="revn"></span><button class="btn" id="revgo" type="button">Revisar</button></div>
+  <div class="revbar" id="compbar" hidden><span id="compn"></span><button class="btn" id="compgo" type="button">Completar durações</button></div>
+  <p class="appmsg" id="compmsg" role="status"></p>
 </div></section>
 
 <dialog id="rev" aria-labelledby="revt">
@@ -151,12 +154,13 @@ footer p{max-width:80ch}
 </dialog>
 
 <dialog id="fix" aria-labelledby="fixt">
+  <div class="meta" id="fixleft" hidden></div>
   <h3 id="fixt"></h3>
   <p class="lead" style="margin:0" id="fixnow"></p>
   <form class="row" id="fixform"><label>Procurar no HowLongToBeat<input id="fixq" type="search" required></label><button class="btn" id="fixgo">Procurar</button></form>
   <div id="fixlist"></div>
   <form class="row" id="fixman"><label>Campanha, em horas<input id="fixh" inputmode="decimal"></label><label>Completo, em horas<input id="fixf" inputmode="decimal"></label><button class="btn">Salvar horas</button></form>
-  <div class="tools"><button class="btn" id="fixnone" type="button">Sem duração</button><button class="btn" id="fixauto" type="button">Voltar à automática</button><button class="btn" id="fixend" type="button">Fechar</button></div>
+  <div class="tools"><button class="btn" id="fixskip" type="button" hidden>Pular</button><button class="btn" id="fixback" type="button" hidden>Voltar</button><button class="btn" id="fixnone" type="button">Sem duração</button><button class="btn" id="fixauto" type="button">Voltar à automática</button><button class="btn" id="fixend" type="button">Fechar</button></div>
   <p class="appmsg" id="fixmsg" role="status"></p>
 </dialog>
 
@@ -379,6 +383,7 @@ function applyTimes(){
 }
 E.refreshTimes=()=>{if(!G.length)return;applyTimes();styles();E.refreshMarks()};
 let fixing=null,asked=0;
+let comp=null; // Completar durações: {queue, at}, ou null quando a janela corrige um jogo só
 const num=v=>{const x=v.trim().replace(',','.');return x===''?null:/^\d+(\.\d+)?$/.test(x)?+x:NaN};
 const span=t=>[t.h&&fmtH(t.h)+' de campanha',t.hf&&fmtH(t.hf)+' para 100%'].filter(Boolean).join(', ')||'sem duração';
 function fixShow(){
@@ -391,8 +396,23 @@ function fixShow(){
 function fixOpen(id){
   fixing=G.find(g=>g.i===id);if(!fixing)return;
   asked++;$('#fixq').value=fixing.n.replace(/\s*\(\d{4}\)$/,'');$('#fixlist').innerHTML='';$('#fixmsg').textContent='';$('#fixgo').disabled=false;
-  fixShow();$('#fix').showModal();$('#fixq').focus();
+  for(const q of ['#fixleft','#fixskip','#fixback'])$(q).hidden=!comp;
+  fixShow();if(!$('#fix').open)$('#fix').showModal();$(comp?'#fixskip':'#fixq').focus();
 }
+function compShow(){
+  const g=comp.queue[comp.at];
+  if(!g){$('#fix').close();$('#compmsg').textContent='Fim da lista. Os que você pulou voltam na próxima vez.';return}
+  fixOpen(g.i);
+  $('#fixleft').textContent=[`${comp.at+1} de ${comp.queue.length}`,S[g.s][1],g.y,g.mc&&'Metacritic '+g.mc,g.mp&&'só multiplayer'].filter(Boolean).join(' · ');
+  $('#fixback').disabled=!comp.at;
+  // waits a little, so skipping fast doesn't send a search for each game passed by
+  const n=asked;$('#fixmsg').textContent='Procurando…';
+  setTimeout(()=>{if(n===asked)$('#fixform').requestSubmit()},700);
+}
+const compMove=d=>{comp.at+=d;compShow()};
+$('#compgo').onclick=()=>{comp={queue:Escolha.toComplete(G,M,F),at:0};$('#compmsg').textContent='';compShow()};
+$('#fixskip').onclick=()=>compMove(1);
+$('#fixback').onclick=()=>compMove(-1);
 async function fixSave(t){
   const g=fixing;
   $('#fixmsg').textContent='';
@@ -401,7 +421,9 @@ async function fixSave(t){
     if(t)F.set(g.i,t);else F.delete(g.i);
     kept.add(g.i);E.refreshTimes();
     if(fixing!==g)return;
-    fixShow();$('#fixmsg').textContent='Salvo.'+(warn?' Mas a cópia de segurança falhou: '+warn:'');
+    const said='Salvo.'+(warn?' Mas a cópia de segurança falhou: '+warn:'');
+    if(comp&&t){compMove(1);if(warn)$('#compmsg').textContent=said;return}
+    fixShow();$('#fixmsg').textContent=said;
   }catch(e){if(fixing===g)$('#fixmsg').textContent='Não consegui salvar: '+e}
 }
 let results=[];
@@ -426,7 +448,7 @@ $('#fixman').onsubmit=e=>{
 $('#fixnone').onclick=()=>fixSave({nome:null,h:null,hp:null,hf:null});
 $('#fixauto').onclick=()=>fixSave(null);
 $('#fixend').onclick=()=>$('#fix').close();
-$('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(g)document.querySelector(`[data-f="${g.i}"]`)?.focus({preventScroll:true})});
+$('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(comp){comp=null;hojePick();hojeDraw();$('#compgo').focus({preventScroll:true});return}if(g)document.querySelector(`[data-f="${g.i}"]`)?.focus({preventScroll:true})});
 
 // O que jogo hoje?
 const TIMES=[[4,'Uma noite (até 4 h)','cabe numa noite'],[12,'Um fim de semana (até 12 h)','cabe num fim de semana'],[30,'Algumas semanas (até 30 h)','cabe em algumas semanas'],[null,'Sem limite','']];
@@ -454,6 +476,9 @@ function hojeDraw(){
   const n=Escolha.toReview(G,M).length;
   $('#revbar').hidden=!n;
   $('#revn').textContent=`${n===1?'1 jogo que você já abriu está':n.toLocaleString('pt-BR')+' jogos que você já abriu estão'} sem dizer se você zerou. Quanto mais você responder, melhores as sugestões.`;
+  const c=Escolha.toComplete(G,M,F).length;
+  $('#compbar').hidden=!c;
+  $('#compn').textContent=`${c===1?'1 jogo está':c.toLocaleString('pt-BR')+' jogos estão'} sem duração e só ${c===1?'aparece':'aparecem'} nas sugestões “Sem limite”.`;
 }
 const hojeNew=()=>{seen.clear();hojePick();save();hojeDraw()};
 $('#hojet').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;st.hojeMax=b.dataset.t?+b.dataset.t:null;hojeNew();$(`#hojet [data-t="${b.dataset.t}"]`).focus()};

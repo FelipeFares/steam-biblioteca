@@ -188,6 +188,16 @@ pub fn clean(n: &str) -> String {
     strip.replace(&n, "").trim().to_string()
 }
 
+/// What to search for, in order: the name as typed, then without edition words and symbols.
+pub fn queries(name: &str) -> Vec<String> {
+    let mut q = vec![name.trim().to_string()];
+    let short = clean(name);
+    if !short.is_empty() && short != q[0] {
+        q.push(short);
+    }
+    q
+}
+
 fn norm(n: &str) -> String {
     let re = Regex::new(r"[^a-z0-9]+").unwrap();
     re.replace_all(&clean(n).to_lowercase(), " ").trim().to_string()
@@ -347,6 +357,13 @@ mod tests {
         assert_eq!((r[0].nome.as_str(), r[0].ano, r[0].dlc), ("Ys I", Some(1987), false));
         assert_eq!((r[0].h, r[0].hp, r[0].hf), (Some(6.0), None, None));
         assert!(r[1].dlc && r[1].h.is_none());
+    }
+
+    #[test]
+    fn retries_without_edition_words() {
+        assert_eq!(queries(" Portal 2 "), ["Portal 2"]);
+        assert_eq!(queries("Risen™ - Gold Edition"), ["Risen™ - Gold Edition", "Risen"]);
+        assert_eq!(queries("Gold Edition"), ["Gold Edition"]);
     }
 
     #[test]

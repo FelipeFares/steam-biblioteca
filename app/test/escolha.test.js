@@ -61,3 +61,13 @@ test('revisão: quem entra e o que as horas sugerem', () => {
   assert.equal(E.hint(game({ p: 300, h: 12, mp: 1 })), '');
   assert.equal(E.hint(game({ p: 0 })), '');
 });
+
+test('completar durações: quem entra e em que ordem', () => {
+  const ok = game(), low = game({ h: null, mc: 60 }), high = game({ h: null, mc: 90 }), noMc = game({ h: null, mc: null, st: 80 });
+  const multi = game({ h: null, mc: 95, mp: 1 }), done = game({ h: null, mc: 99, p: 30 }), want = game({ h: null, mc: null, st: null });
+  const ignored = game({ h: null }), none = game({ h: null });
+  const marks = new Map([[want.i, { status: 'quero' }], [ignored.i, { status: 'ignorar' }]]);
+  const times = new Map([[none.i, { nome: null, h: null, hp: null, hf: null }]]);
+  const all = [ok, low, multi, done, noMc, high, ignored, none, want];
+  assert.deepEqual(E.toComplete(all, marks, times).map(g => g.i), [want, high, noMc, low, multi, done].map(g => g.i));
+});

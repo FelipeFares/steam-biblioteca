@@ -231,11 +231,24 @@ async fn search_times(busy: State<'_, Busy>, searcher: State<'_, Searcher>, name
         *held = Some(hltb::Client::new()?);
     }
     let client = held.as_mut().ok_or("sem cliente de busca")?;
+    for (n, query) in hltb::queries(&name).iter().enumerate() {
+        if n > 0 {
+            tokio::time::sleep(Duration::from_millis(700)).await;
+        }
+        let found = search_once(client, query).await?;
+        if !found.is_empty() {
+            return Ok(found);
+        }
+    }
+    Ok(Vec::new())
+}
+
+async fn search_once(client: &mut hltb::Client, query: &str) -> Result<Vec<hltb::Found>, String> {
     let mut last = String::new();
     // the first failure may be just an expired token
     for wait in [0, 2] {
         tokio::time::sleep(Duration::from_secs(wait)).await;
-        match client.search(name.trim()).await {
+        match client.search(query).await {
             Ok(rs) => return Ok(hltb::found(&rs)),
             Err(hltb::SearchError::Retry(e) | hltb::SearchError::Fatal(e)) => last = e,
         }
