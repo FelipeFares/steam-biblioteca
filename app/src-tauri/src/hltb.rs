@@ -17,7 +17,7 @@ const USER_AGENT: &str = concat!(
 /// Below this the names are too different: better no time than a wrong one.
 pub const MIN_SIM: f64 = 0.62;
 
-/// One cached result, in the same shape as the Python scripts' data/hltb.json.
+/// One cached result (hltb.json).
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Entry {
     pub hltb_id: Option<i64>,

@@ -358,8 +358,8 @@ fn playtimes(steam: &Path, account: &str) -> HashMap<u32, i64> {
     out
 }
 
-/// Year of a Unix timestamp (UTC), without a date library.
-fn year_of(ts: i64) -> i32 {
+/// Year, month and day of a Unix timestamp (UTC), without a date library.
+pub fn ymd(ts: i64) -> (i32, u32, u32) {
     let days = ts.div_euclid(86_400);
     // civil_from_days (Howard Hinnant)
     let z = days + 719_468;
@@ -369,8 +369,13 @@ fn year_of(ts: i64) -> i32 {
     let y = yoe + era * 400;
     let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
     let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
     let m = if mp < 10 { mp + 3 } else { mp - 9 };
-    (if m <= 2 { y + 1 } else { y }) as i32
+    ((if m <= 2 { y + 1 } else { y }) as i32, m as u32, d as u32)
+}
+
+fn year_of(ts: i64) -> i32 {
+    ymd(ts).0
 }
 
 #[derive(Debug, Clone)]
@@ -451,28 +456,79 @@ mod tests {
         assert_eq!(year_of(1_514_764_799), 2017);
     }
 
-    /// Compares with the Python scripts' data/library.json on a machine that has both.
-    /// Run with: cargo test -- --ignored
+    #[test]
+    fn dates() {
+        assert_eq!(ymd(0), (1970, 1, 1));
+        assert_eq!(ymd(1_709_164_800), (2024, 2, 29));
+        assert_eq!(ymd(1_767_225_599), (2025, 12, 31));
+    }
+
+    /// A made-up v42 shard with two games. The first entry is longer than the usual 80 bytes,
+    /// as some real ones are.
+    fn shard() -> Vec<u8> {
+        let keys = ["appinfo", "common", "name", "metacritic_score"];
+        let blob = |name: &str, score: u32| {
+            let mut b = vec![0u8; 20]; // hash
+            for k in [0u32, 1] {
+                b.push(0);
+                b.extend(k.to_le_bytes());
+            }
+            b.push(1);
+            b.extend(2u32.to_le_bytes());
+            b.extend(name.as_bytes());
+            b.push(0);
+            b.push(2);
+            b.extend(3u32.to_le_bytes());
+            b.extend(score.to_le_bytes());
+            b.extend([8, 8, 8]);
+            b
+        };
+        let blobs = [blob("Jogo Um", 91), blob("Jogo Dois", 72)];
+        let (mut table, mut off) = (Vec::new(), 0u32);
+        for (i, (id, rest)) in [(100u32, 66u32), (200, 64)].into_iter().enumerate() {
+            let size = blobs[i].len() as u32;
+            for v in [id, off, size, rest] {
+                table.extend(v.to_le_bytes());
+            }
+            table.extend(vec![0u8; rest as usize]);
+            off += size;
+        }
+        let strings: Vec<u8> = keys.iter().flat_map(|k| k.bytes().chain([0])).collect();
+        let mut out = Vec::new();
+        for v in [0x0756_442A, 1, 0, 0x100, 2, table.len() as u32, keys.len() as u32, strings.len() as u32] {
+            out.extend(v.to_le_bytes());
+        }
+        out.extend([0u8; 12]);
+        out.extend(table);
+        out.extend(strings);
+        out.extend(blobs.concat());
+        out
+    }
+
+    #[test]
+    fn reads_v42_shards() {
+        let steam = std::env::temp_dir().join(format!("estante-v42-{}", std::process::id()));
+        let dir = steam.join("appcache/appinfo");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("appinfo_00.vdf"), shard()).unwrap();
+        let apps = read_appinfo(&steam);
+        std::fs::remove_dir_all(&steam).unwrap();
+        let apps = apps.unwrap();
+        assert_eq!(apps.len(), 2);
+        let field = |id: u32, k: &str| apps[&id].get("common").unwrap().get(k).unwrap();
+        assert_eq!(field(100, "name").str().unwrap(), "Jogo Um");
+        assert_eq!(field(100, "metacritic_score").int(), Some(91));
+        assert_eq!(field(200, "name").str().unwrap(), "Jogo Dois");
+        assert_eq!(field(200, "metacritic_score").int(), Some(72));
+    }
+
+    /// Reads the real library on this PC. Run with: cargo test -- --ignored
     #[test]
     #[ignore]
-    fn same_library_as_python() {
-        let py: Vec<serde_json::Value> =
-            serde_json::from_slice(&std::fs::read("../../data/library.json").expect("data/library.json")).unwrap();
-        let tags: Vec<serde_json::Value> =
-            serde_json::from_slice(&std::fs::read("../../data/tags.json").expect("data/tags.json")).unwrap();
-        let names = tags.iter().map(|t| (t["tagid"].as_i64().unwrap(), t["name"].as_str().unwrap().to_string())).collect();
-        let rs = read_library(&steam_path().unwrap(), &names).unwrap();
-        let by_id: HashMap<u32, &Game> = rs.iter().map(|g| (g.id, g)).collect();
-        assert_eq!(rs.len(), py.len(), "número de jogos");
-        for p in &py {
-            let g = by_id.get(&(p["id"].as_u64().unwrap() as u32)).expect("jogo faltando");
-            assert_eq!(g.name, p["name"].as_str().unwrap());
-            assert_eq!(g.mc, p["mc"].as_i64());
-            assert_eq!(g.year.map(|y| y as i64), p["year"].as_i64(), "{}", g.name);
-            assert_eq!(g.played_min, p["played_min"].as_i64().unwrap(), "{}", g.name);
-            let pt: Vec<&str> = p["tags"].as_array().unwrap().iter().map(|t| t.as_str().unwrap()).collect();
-            assert_eq!(g.tags, pt, "{}", g.name);
-        }
+    fn reads_this_pc() {
+        let games = read_library(&steam_path().unwrap(), &HashMap::new()).unwrap();
+        println!("{} jogos", games.len());
+        assert!(!games.is_empty());
     }
 
     #[test]
