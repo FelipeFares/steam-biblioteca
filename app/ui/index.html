@@ -21,6 +21,7 @@ a{color:var(--blue)}
 nav{position:sticky;top:0;z-index:5;background:#0b141ccc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;gap:4px 18px;align-items:center;flex-wrap:wrap;padding:10px max(5vw,16px)}
 nav b{font-family:"Barlow Condensed";font-size:21px;margin-right:auto}
+#ver{font:500 13px Barlow;color:var(--mute);white-space:nowrap}
 nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 4px}
 nav a:hover{color:var(--blue)}
 .appbtn{font:600 15px Barlow;background:var(--hot);color:#1a0b06;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
@@ -107,7 +108,7 @@ footer p{max-width:80ch}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha estante Steam</b><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></span></div></nav>
+<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></span></div></nav>
 
 <header class="band hero" id="mapa"><div class="wrap">
   <h1 id="headline">Carregando sua biblioteca…</h1>
@@ -583,6 +584,7 @@ act('#imp',async()=>{
 
 (async()=>{
   invoke('backup_dir').then(bkp,()=>bkp(null));
+  T.app.getVersion().then(v=>{$('#ver').textContent='v'+v},console.warn);
   lookForUpdate();
   let lost='';
   try{await marks()}catch(e){lost='Não consegui ler seus status, e nada será gravado por cima: '+e}
