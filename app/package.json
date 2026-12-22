@@ -1,11 +1,12 @@
 {
   "name": "estante-steam",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.3.0",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
-    "build": "tauri build"
+    "build": "tauri build",
+    "test": "node --test"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
