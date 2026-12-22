@@ -25,11 +25,10 @@ nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 4px}
 nav a:hover{color:var(--blue)}
 .appbtn{font:600 15px Barlow;background:var(--hot);color:#1a0b06;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
 .appbtn.alt{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
-.mark{font:600 13px Barlow;background:transparent;color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:6px 10px;min-height:32px;cursor:pointer;margin:6px 6px 0 0}
-.mark:hover{border-color:var(--blue)}
-.mk{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}
+.mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}
 .mk select{min-height:32px;padding:4px 6px;font-size:14px}
-.mk .mark{margin:0}
+.appmsg{color:var(--mute);min-height:1.55em}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .play{font:600 13px Barlow;background:var(--blue);color:#06202f;border:0;border-radius:6px;padding:6px 10px;min-height:32px;cursor:pointer;margin-top:6px}
 #appstat{color:var(--mute);font-size:14px}
 .hero{background:radial-gradient(1200px 500px at 80% -10%,#1d3a55 0,transparent 70%),var(--bg)}
@@ -88,7 +87,7 @@ footer p{max-width:80ch}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha estante Steam</b><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#proximos">O que jogar</a><a href="#lista">Lista completa</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></span></div></nav>
+<nav><div class="wrap"><b>Minha estante Steam</b><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#proximos">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></span></div></nav>
 
 <header class="band hero" id="mapa"><div class="wrap">
   <h1 id="headline">Carregando sua biblioteca…</h1>
@@ -101,13 +100,13 @@ footer p{max-width:80ch}
 
 <section class="band" id="estilos"><div class="wrap">
   <h2 id="sthead">Estilos de jogo</h2>
-  <p class="lead">Cada jogo foi classificado pelo estilo que domina suas tags da Steam. A barra mostra quantos jogos você tem; ao lado, a nota média no Metacritic e a mediana de horas da campanha. Clique para filtrar todo o site.</p>
+  <p class="lead">Cada jogo foi classificado pelo estilo que domina suas tags da Steam. A barra mostra quantos jogos você tem; ao lado, a nota média no Metacritic e a mediana de horas da campanha. Clique para filtrar o app inteiro.</p>
   <div class="styles" id="styles"></div>
 </div></section>
 
 <section class="band" id="proximos" style="background:#0b141c"><div class="wrap">
   <h2>O que jogar a seguir</h2>
-  <p class="lead" id="picklead">Jogos que você ainda não abriu, com nota alta e campanha curta o bastante para terminar. Respeita o estilo e os filtros escolhidos.</p>
+  <p class="lead" id="picklead">Jogos que você ainda não jogou, começando pelos marcados como “Quero jogar”. Respeita o estilo e os filtros escolhidos; “Não me interessa” tira o jogo daqui.</p>
   <div class="chips" id="pickmode"></div>
   <div class="picks" id="picks"></div>
 </div></section>
@@ -120,16 +119,24 @@ footer p{max-width:80ch}
     <label>Mecânica<select id="fm"></select></label>
     <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option></select></label>
     <label>Nota mínima (Metacritic)<select id="fn"><option value="0">Qualquer</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option><option value="90">90+</option><option value="-1">Sem nota</option></select></label>
-    <label>Já jogado?<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei</option></select></label>
-    <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="y">Mais recentes</option><option value="n">Nome</option></select></label>
+    <label>Situação<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei (qualquer status)</option></select></label>
+    <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="y">Mais recentes</option><option value="n">Nome</option></select></label>
   </div>
   <div class="bar2"><span id="count"></span><button class="btn" id="reset" type="button">Limpar filtros</button></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Jogo</th><th>Estilo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th></tr></thead><tbody id="rows"></tbody></table></div>
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
 </div></section>
 
+<section class="band" id="dados" style="background:#0b141c"><div class="wrap">
+  <h2>Seus dados</h2>
+  <p class="lead">Seus status e notas ficam só neste computador. Escolha uma pasta, como a do OneDrive, para o app guardar uma cópia a cada mudança. Ele mantém as dos últimos dez dias em que você mudou algo.</p>
+  <p id="bkp"></p>
+  <div class="tools"><button class="btn" id="bkset" type="button">Escolher pasta da cópia</button><button class="btn" id="bkoff" type="button" hidden>Parar de copiar</button><button class="btn" id="exp" type="button">Exportar</button><button class="btn" id="imp" type="button">Importar</button></div>
+  <p class="appmsg" id="datamsg" role="status"></p>
+</div></section>
+
 <footer class="band"><div class="wrap">
-  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span>. <span id="marknote">Jogos marcados como “Já joguei” ficam salvos neste navegador.</span></p>
+  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span>.</p>
 </div></footer>
 
 <script>
@@ -142,8 +149,14 @@ const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
 const st={style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos'};
 let S=[],G=[],pts=[];
 const E=window.estante={canPlay:false,play:null};
-const M=E.marks=new Map();
-const pl=g=>g.p>0||M.has(g.i);
+const M=E.marks=new Map(); // id -> {status, onde, nota}
+const STATUS=[['quero','Quero jogar'],['jogando','Jogando'],['joguei','Já joguei'],['zerei','Zerei'],['abandonei','Abandonei'],['ignorar','Não me interessa']];
+const SNAME=Object.fromEntries(STATUS);
+const PLAYED=new Set(['jogando','joguei','zerei','abandonei']);
+const stOf=g=>M.get(g.i)?.status||'';
+const pl=g=>g.p>0||PLAYED.has(stOf(g));
+const skip=g=>stOf(g)==='ignorar';
+const kept=new Set(); // just changed here: stay on screen until the filters change
 const WHERE=['Fora da Steam','PS5','PS4','PS3 ou anterior','Xbox','Nintendo','Celular','Antes de ter Steam','Outro'];
 try{Object.assign(st,JSON.parse(localStorage.getItem('estante')||'{}'),{page:0})}catch(e){}
 const save=()=>{try{localStorage.setItem('estante',JSON.stringify(st))}catch(e){}};
@@ -155,8 +168,11 @@ function pass(g,skip){
   if(st.q&&!g.n.toLowerCase().includes(st.q.toLowerCase()))return false;
   if(st.hr==='none'){if(g.h)return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
   if(st.min===-1){if(g.mc)return false}else if(st.min&&!(g.mc>=st.min))return false;
-  if(st.played==='0'&&pl(g))return false;
-  if(st.played==='1'&&!pl(g))return false;
+  if(st.played&&!kept.has(g.i)){
+    if(st.played==='0'&&(pl(g)||skip(g)))return false;
+    if(st.played==='1'&&!pl(g))return false;
+    if(st.played.startsWith('s:')&&stOf(g)!==st.played.slice(2))return false;
+  }
   return true;
 }
 
@@ -164,9 +180,9 @@ function kpis(){
   const both=G.filter(g=>g.mc&&g.h);
   const gems=both.filter(g=>g.mc>=85&&g.h<=12);
   const unpl=G.filter(g=>!pl(g)).length;
-  const tot=G.reduce((a,g)=>a+(g.h&&!pl(g)?g.h:0),0);
+  const tot=G.reduce((a,g)=>a+(g.h&&!pl(g)&&!skip(g)?g.h:0),0);
   $('#headline').textContent=`${gems.length} jogos excelentes da sua biblioteca terminam em menos de 12 horas`;
-  const K=[[G.length.toLocaleString('pt-BR'),'jogos na biblioteca'],[G.filter(g=>g.mc).length.toLocaleString('pt-BR'),'com nota no Metacritic'],[G.filter(g=>g.h).length.toLocaleString('pt-BR'),'com duração conhecida'],[unpl.toLocaleString('pt-BR'),'nunca abertos'],[Math.round(tot).toLocaleString('pt-BR')+' h','de campanha ainda por jogar',1]];
+  const K=[[G.length.toLocaleString('pt-BR'),'jogos na biblioteca'],[G.filter(g=>g.mc).length.toLocaleString('pt-BR'),'com nota no Metacritic'],[G.filter(g=>g.h).length.toLocaleString('pt-BR'),'com duração conhecida'],[unpl.toLocaleString('pt-BR'),'nunca jogados'],[Math.round(tot).toLocaleString('pt-BR')+' h','de campanha ainda por jogar',1]];
   $('#kpis').innerHTML=K.map(k=>`<div class="kpi${k[2]?' hot':''}"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
   $('#mapnote').textContent=`${both.length.toLocaleString('pt-BR')} jogos têm nota e duração ao mesmo tempo e aparecem no gráfico. Pontos com anel branco você já jogou.`;
 }
@@ -211,7 +227,7 @@ function draw(){
 const ro=new ResizeObserver(draw);ro.observe(cv);
 function near(e){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let b=null,bd=100;for(const p of pts){const d=(p[0]-mx)**2+(p[1]-my)**2;if(d<bd){bd=d;b=p}}return b}
 cv.addEventListener('mousemove',e=>{const p=near(e);if(!p){tip.style.display='none';return}const g=p[2];
-  tip.innerHTML=`<b>${esc(g.n)}</b>${esc(S[g.s][1])}<br>Metacritic ${g.mc} · campanha ${fmtH(g.h)}${g.hf?' · 100% '+fmtH(g.hf):''}${g.p?'<br>Você jogou '+fmtH(g.p):M.has(g.i)?'<br>Já jogou ('+esc(M.get(g.i))+')':''}`;
+  tip.innerHTML=`<b>${esc(g.n)}</b>${esc(S[g.s][1])}<br>Metacritic ${g.mc} · campanha ${fmtH(g.h)}${g.hf?' · 100% '+fmtH(g.hf):''}${g.p?'<br>Você jogou '+fmtH(g.p):''}${M.has(g.i)?'<br>'+esc(mine(g)):''}`;
   tip.style.display='block';const cw=cv.parentNode.clientWidth;tip.style.left=Math.min(p[0]+18,cw-270)+'px';tip.style.top=(p[1]+16)+'px'});
 cv.addEventListener('mouseleave',()=>tip.style.display='none');
 cv.addEventListener('click',e=>{const p=near(e);if(!p)return;st.q=p[2].n;$('#q').value=st.q;st.page=0;render();$('#lista').scrollIntoView({behavior:'smooth'})});
@@ -228,46 +244,76 @@ function styles(){
 const MODES=[['curtos','Curtos e excelentes (até 12 h)'],['medios','Uma boa campanha (12 a 40 h)'],['longos','Épicos para mergulhar (40 h+)'],['esquecidos','Bem avaliados na Steam, sem Metacritic']];
 function picks(){
   $('#pickmode').innerHTML=MODES.map(m=>`<button class="chip" data-m="${m[0]}" aria-pressed="${st.pick===m[0]}">${m[1]}</button>`).join('');
-  let L=G.filter(g=>!pl(g)&&pass(g));
+  let L=G.filter(g=>(kept.has(g.i)||!pl(g)&&!skip(g))&&pass(g));
   if(st.pick==='curtos')L=L.filter(g=>g.mc&&g.h&&g.h<=12).sort((a,b)=>b.mc-a.mc||a.h-b.h);
   else if(st.pick==='medios')L=L.filter(g=>g.mc&&g.h>12&&g.h<=40).sort((a,b)=>b.mc-a.mc);
   else if(st.pick==='longos')L=L.filter(g=>g.mc&&g.h>40).sort((a,b)=>b.mc-a.mc);
   else L=L.filter(g=>!g.mc&&g.st>=90).sort((a,b)=>b.st-a.st||(a.h||99)-(b.h||99));
-  L=L.slice(0,12);
+  const want=g=>stOf(g)==='quero'?0:1;
+  L=L.sort((a,b)=>want(a)-want(b)).slice(0,12);
   $('#picks').innerHTML=L.length?L.map(card).join(''):'<p class="dim">Nenhum jogo não jogado combina com esses filtros.</p>';
 }
 function card(g){
   return `<article class="card"><div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>
   <h3><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a></h3>
   <div class="meta">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span>Steam ${g.st}% positivas</span>`:''}${g.h?`<span>${fmtH(g.h)} de campanha</span>`:''}${g.hf?`<span>${fmtH(g.hf)} para 100%</span>`:''}</div>
-  <div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBtn(g)}</article>`;
+  <div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBox(g)}</article>`;
 }
 
 const PER=50;
-const markBtn=g=>M.has(g.i)?`<span class="mk">Já joguei em <select data-where="${g.i}" aria-label="Onde jogou">${WHERE.map(w=>`<option${w===M.get(g.i)?' selected':''}>${esc(w)}</option>`).join('')}</select><button class="mark" type="button" data-unmark="${g.i}">Desfazer</button></span>`:g.p>0?'':`<button class="mark" type="button" data-mark="${g.i}">Já joguei</button>`;
-function setMark(id,w){if(w)M.set(id,w);else M.delete(id);E.saveMark&&E.saveMark(id,w);kpis();render()}
-E.refreshMarks=()=>{if(G.length){kpis();render()}};
+const opts=(list,cur)=>list.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(t)}</option>`).join('');
+const NOTAS=[['','Sem nota'],...Array.from({length:11},(_,i)=>[10-i,'Nota '+(10-i)])];
+const mine=g=>{const m=M.get(g.i);return m?[SNAME[m.status],PLAYED.has(m.status)&&m.onde,PLAYED.has(m.status)&&m.nota!=null&&'nota '+m.nota].filter(Boolean).join(' · '):''};
+function markBox(g){
+  const m=M.get(g.i)||{},id=g.i,n=esc(g.n);
+  let h=`<select data-k="status" data-g="${id}" aria-label="Status de ${n}">${opts([['','Sem status'],...STATUS],m.status||'')}</select>`;
+  if(PLAYED.has(m.status)){
+    const w=[['','Na Steam'],...WHERE.map(x=>[x,x])];if(m.onde&&!WHERE.includes(m.onde))w.push([m.onde,m.onde]);
+    h+=`<select data-k="onde" data-g="${id}" aria-label="Onde jogou ${n}">${opts(w,m.onde||'')}</select><select data-k="nota" data-g="${id}" aria-label="Sua nota para ${n}">${opts(NOTAS,m.nota??'')}</select>`;
+  }
+  return `<div class="mk">${h}</div>`;
+}
+function change(id,k,v){
+  const g=G.find(x=>x.i===id),old=M.get(id),m={...(old||{})};
+  if(k==='status'){
+    m.status=v;
+    // a finished game without Steam hours was played somewhere else
+    if(['joguei','zerei','abandonei'].includes(v)&&!m.onde&&!(g&&g.p>0)&&!(old&&PLAYED.has(old.status)))m.onde=WHERE[0];
+  }else if(k==='onde')m.onde=v||null;
+  else m.nota=v===''?null:+v;
+  const now=m.status?m:null;
+  const put=x=>{if(x)M.set(id,x);else M.delete(id);E.refreshMarks()};
+  kept.add(id);put(now);
+  E.saveMark&&E.saveMark(id,now,()=>put(old));
+}
+E.refreshMarks=()=>{
+  if(!G.length)return;
+  const f=document.activeElement?.closest?.('[data-g]'),box=f&&(f.closest('#picks')?'#picks':'#rows'),q=f&&`${box} [data-g="${f.dataset.g}"][data-k="${f.dataset.k}"]`;
+  kpis();render();
+  if(q)document.querySelector(q)?.focus({preventScroll:true});
+};
 const playBtn=g=>E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
 function list(){
   const val=g=>g.mc&&g.h?g.mc/Math.log2(g.h+2):-1;
-  const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
+  const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,nota:(a,b)=>(M.get(b.i)?.nota??-1)-(M.get(a.i)?.nota??-1)||(b.mc||0)-(a.mc||0),y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
   const L=G.filter(g=>pass(g)).sort(S2[st.sort]||S2.mc);
   const pages=Math.max(1,Math.ceil(L.length/PER));st.page=Math.min(st.page,pages-1);
-  $('#count').textContent=`${L.length.toLocaleString('pt-BR')} jogos`;
+  $('#count').textContent=`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo':'jogos'}`;
   $('#pageinfo').textContent=`Página ${st.page+1} de ${pages}`;
   $('#prev').disabled=st.page===0;$('#next').disabled=st.page>=pages-1;
-  $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(g=>`<tr><td><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a>${g.y?' <span class="dim">'+g.y+'</span>':''}<div class="tags" style="margin-top:4px">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBtn(g)}</td><td><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</td><td class="n">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—'}</td><td class="n">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n">${g.hf?fmtH(g.hf):'—'}</td><td class="n">${g.p?fmtH(g.p):M.has(g.i)?esc(M.get(g.i)):'<span class="dim">nunca</span>'}</td></tr>`).join('');
+  $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(g=>`<tr><td><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a>${g.y?' <span class="dim">'+g.y+'</span>':''}<div class="tags" style="margin-top:4px">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBox(g)}</td><td><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</td><td class="n">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—'}</td><td class="n">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n">${g.hf?fmtH(g.hf):'—'}</td><td class="n">${g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):'<span class="dim">nunca</span>'}</td></tr>`).join('');
 }
 
 function render(){save();legend();draw();picks();list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.style}
-const setStyle=i=>{st.style=st.style===i&&i>=0?-1:i;st.page=0;render()};
-document.addEventListener('click',e=>{const k=e.target.closest('[data-mark]');if(k){setMark(+k.dataset.mark,WHERE[0]);return}const u=e.target.closest('[data-unmark]');if(u){setMark(+u.dataset.unmark,null);return}const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){st.pick=m.dataset.m;render()}});
-document.addEventListener('change',e=>{const w=e.target.closest('[data-where]');if(w)setMark(+w.dataset.where,w.value)});
-const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>{st[k]=num?+e.target.value:e.target.value;st.page=0;render()});
+const setStyle=i=>{kept.clear();st.style=st.style===i&&i>=0?-1:i;st.page=0;render()};
+document.addEventListener('click',e=>{const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){kept.clear();st.pick=m.dataset.m;render()}});
+document.addEventListener('change',e=>{const w=e.target.closest('[data-k]');if(w)change(+w.dataset.g,w.dataset.k,w.value)});
+const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>{kept.clear();st[k]=num?+e.target.value:e.target.value;st.page=0;render()});
 bind('#q','q');bind('#fs','style',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
 $('#prev').onclick=()=>{st.page--;list();$('#lista').scrollIntoView()};
 $('#next').onclick=()=>{st.page++;list();$('#lista').scrollIntoView()};
-$('#reset').onclick=()=>{Object.assign(st,{style:-1,mech:'',q:'',hr:'',min:0,played:'',page:0});sync();render()};
+$('#reset').onclick=()=>{kept.clear();Object.assign(st,{style:-1,mech:'',q:'',hr:'',min:0,played:'',page:0});sync();render()};
+$('#fp').insertAdjacentHTML('beforeend',STATUS.map(([k,n])=>`<option value="s:${k}">${n}</option>`).join(''));
 function sync(){$('#q').value=st.q;$('#fs').value=st.style;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fo').value=st.sort}
 
 function load(d){
@@ -284,31 +330,74 @@ E.load=load;E.render=render;
 </script>
 <script>
 {
-const T=window.__TAURI__,E=window.estante,bar=document.querySelector('#appbar'),note=document.querySelector('#marknote');
+const T=window.__TAURI__,E=window.estante,$=q=>document.querySelector(q),bar=$('#appbar');
 const invoke=T.core.invoke;
-const stat=t=>{let s=document.querySelector('#appstat');if(!s){s=document.createElement('span');s.id='appstat';bar.appendChild(s)}s.textContent=t};
-const fmtUpd=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
-const show=d=>{d.updated=fmtUpd(d);E.local=true;E.load(d)};
+const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;if(tag==='button')x.type='button';bar.appendChild(x);return x};
+const up=el('button','appbtn','Atualizar biblioteca'),news=el('button','appbtn alt','');news.hidden=true;
+const msg=el('span','','');msg.id='appstat';msg.setAttribute('role','status');
+const stat=t=>{msg.textContent=t},say=t=>{$('#datamsg').textContent=t};
+const day=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
+let shown='';
+// redraws only when something changed, so a refresh in the background never interrupts what is being done
+const show=d=>{const key=JSON.stringify([d.styles,d.games]);if(key!==shown){shown=key;d.updated=day(d);E.load(d)}else $('#upd').textContent=day(d)};
+const n=(q,one,many)=>`${q} ${q===1?one:many}`;
+
 E.canPlay=true;
 E.play=async(id,b)=>{const t=b.textContent;b.textContent='Abrindo…';try{await invoke('play',{id})}catch(e){stat(String(e))}setTimeout(()=>b.textContent=t,2500)};
-E.saveMark=(id,w)=>invoke('set_mark',{id,onde:w||null}).catch(e=>{note.textContent='Não consegui salvar a marcação: '+e});
-note.textContent='Jogos marcados como “Já joguei” ficam salvos neste computador.';
-const up=document.createElement('button');up.type='button';up.className='appbtn';up.textContent='Atualizar biblioteca';bar.appendChild(up);
+E.saveMark=async(id,mark,undo)=>{
+  try{const warn=await invoke('set_mark',{id,mark});stat(warn?'Salvo, mas a cópia de segurança falhou: '+warn:'')}
+  catch(e){undo();stat('Não consegui salvar: '+e)}
+};
+async function marks(){
+  const m=await invoke('get_marks');
+  E.marks.clear();for(const [id,x] of Object.entries(m))E.marks.set(+id,x);
+}
+
 T.event.listen('progresso',ev=>{const p=ev.payload;stat(p.total?`${p.etapa}: ${p.feito} de ${p.total}`:p.etapa+'…')});
+let running=false;
 async function refresh(){
-  up.disabled=true;
+  if(running)return;
+  running=up.disabled=news.disabled=true;
   try{show(await invoke('refresh'));stat('Biblioteca atualizada')}
   catch(e){stat('A atualização parou: '+e)}
-  up.disabled=false;
+  running=up.disabled=news.disabled=false;
 }
 up.onclick=refresh;
+
+async function lookForUpdate(){
+  // offline or GitHub down: no need to bother anyone
+  const v=await invoke('check_update').catch(e=>{console.warn(e);return null});
+  if(v){news.textContent='Instalar a versão '+v;news.hidden=false}
+}
+news.onclick=async()=>{
+  up.disabled=news.disabled=true;
+  try{await invoke('install_update')}catch(e){stat('Não consegui instalar a versão nova: '+e);up.disabled=news.disabled=false}
+};
+
+const bkp=dir=>{$('#bkp').textContent=dir?'Cópia automática em '+dir:'Nenhuma cópia automática por enquanto.';$('#bkset').textContent=dir?'Trocar a pasta':'Escolher pasta da cópia';$('#bkoff').hidden=!dir};
+const act=(id,f)=>{$(id).onclick=async()=>{$(id).disabled=true;try{await f()}catch(e){say('Não deu certo: '+e)}$(id).disabled=false}};
+act('#bkset',async()=>{const d=await invoke('choose_backup_dir');if(d){bkp(d);say('Primeira cópia feita.')}});
+act('#bkoff',async()=>{await invoke('stop_backup');bkp(null);say('As cópias já feitas continuam na pasta.')});
+act('#exp',async()=>{const p=await invoke('export_marks');if(p)say('Exportado para '+p)});
+act('#imp',async()=>{
+  const r=await invoke('import_marks');if(!r)return;
+  await marks();E.refreshMarks();
+  say(n(r.jogos,'jogo importado','jogos importados')+'.'+(r.aviso?' A cópia de segurança falhou: '+r.aviso:''));
+});
+
 (async()=>{
-  try{const m=await invoke('get_marks');for(const [id,w] of Object.entries(m))E.marks.set(+id,w)}catch(e){}
+  invoke('backup_dir').then(bkp,()=>bkp(null));
+  lookForUpdate();
+  let lost='';
+  try{await marks()}catch(e){lost='Não consegui ler seus status, e nada será gravado por cima: '+e}
   const d=await invoke('load_games').catch(()=>null);
-  if(d){show(d);return}
-  document.querySelector('#headline').textContent='Lendo sua biblioteca pela primeira vez…';
-  stat('Na primeira vez, a busca de durações consulta um jogo por vez e pode levar mais de uma hora numa biblioteca grande. Pode deixar o app aberto.');
-  refresh();
+  if(d)show(d);
+  else{
+    $('#headline').textContent='Lendo sua biblioteca pela primeira vez…';
+    $('#mapnote').textContent='A busca de durações consulta um jogo por vez e pode levar mais de uma hora numa biblioteca grande. Pode deixar o app aberto.';
+  }
+  await refresh();
+  if(lost)stat(lost);
 })();
 }
 </script>

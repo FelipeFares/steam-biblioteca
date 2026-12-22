@@ -1,17 +1,25 @@
 mod classify;
 mod hltb;
+mod marks;
 mod steam;
 
-use serde::Serialize;
+use marks::{Mark, Marks};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_updater::UpdaterExt;
 
 /// Set while a refresh runs, so two never write the same files at once.
 struct Busy(AtomicBool);
+
+/// Held while the marks file is read, changed and written back.
+struct MarksLock(Mutex<()>);
 
 #[derive(Serialize, Clone)]
 struct Progress {
@@ -144,32 +152,151 @@ fn play(id: u32) -> Result<(), String> {
     open::that_detached(format!("steam://rungameid/{id}")).map_err(|e| format!("não consegui abrir a Steam: {e}"))
 }
 
-/// Games marked "Já joguei" (played outside Steam), by app id: where they were played.
+#[derive(Serialize, Deserialize, Default)]
+struct Config {
+    backup_dir: Option<PathBuf>,
+}
+
+fn now() -> i64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
+}
+
+/// Copies the marks to the user's backup folder, if there is one.
+fn run_backup(dir: &PathBuf, marks: &Marks) -> Result<(), String> {
+    match read_json::<Config>(&dir.join("config.json")).backup_dir {
+        Some(dest) => marks::backup(&dest, marks, steam::ymd(now())).map(|_| ()),
+        None => Ok(()),
+    }
+}
+
+/// Status, place and score of each game, by app id.
 #[tauri::command]
-fn get_marks(app: AppHandle) -> Result<BTreeMap<String, String>, String> {
-    Ok(read_json(&data_dir(&app)?.join("jogados.json")))
+fn get_marks(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Marks, String> {
+    let _held = lock.0.lock().map_err(|e| e.to_string())?;
+    marks::load(&data_dir(&app)?)
+}
+
+/// Saves one game's mark (none removes it). Returns a warning when it was saved but the backup failed.
+#[tauri::command]
+fn set_mark(app: AppHandle, lock: State<'_, MarksLock>, id: u32, mark: Option<Mark>) -> Result<Option<String>, String> {
+    if let Some(m) = &mark {
+        m.check()?;
+    }
+    let _held = lock.0.lock().map_err(|e| e.to_string())?;
+    let dir = data_dir(&app)?;
+    let mut all = marks::load(&dir)?;
+    match mark {
+        Some(m) => all.insert(id, m),
+        None => all.remove(&id),
+    };
+    marks::save(&dir, &all)?;
+    Ok(run_backup(&dir, &all).err())
 }
 
 #[tauri::command]
-fn set_mark(app: AppHandle, id: u32, onde: Option<String>) -> Result<(), String> {
-    let p = data_dir(&app)?.join("jogados.json");
-    let mut m: BTreeMap<String, String> = read_json(&p);
-    match onde {
-        Some(w) if !w.trim().is_empty() => {
-            m.insert(id.to_string(), w);
-        }
-        _ => {
-            m.remove(&id.to_string());
-        }
+fn backup_dir(app: AppHandle) -> Result<Option<PathBuf>, String> {
+    Ok(read_json::<Config>(&data_dir(&app)?.join("config.json")).backup_dir)
+}
+
+/// Asks for the backup folder and makes the first copy there. None when the user cancels.
+#[tauri::command]
+async fn choose_backup_dir(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Option<PathBuf>, String> {
+    let Some(picked) = app.dialog().file().set_title("Pasta para a cópia de segurança").blocking_pick_folder() else {
+        return Ok(None);
+    };
+    let dest = picked.into_path().map_err(|e| e.to_string())?;
+    let _held = lock.0.lock().map_err(|e| e.to_string())?;
+    let dir = data_dir(&app)?;
+    marks::backup(&dest, &marks::load(&dir)?, steam::ymd(now()))?;
+    write_json(&dir.join("config.json"), &Config { backup_dir: Some(dest.clone()) })?;
+    Ok(Some(dest))
+}
+
+#[tauri::command]
+fn stop_backup(app: AppHandle) -> Result<(), String> {
+    write_json(&data_dir(&app)?.join("config.json"), &Config::default())
+}
+
+/// Saves the marks to a file the user picks. None when the user cancels.
+#[tauri::command]
+async fn export_marks(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Option<PathBuf>, String> {
+    let picked = app.dialog().file().add_filter("Estante", &["json"]).set_file_name("minha-estante.json").blocking_save_file();
+    let Some(picked) = picked else { return Ok(None) };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    let _held = lock.0.lock().map_err(|e| e.to_string())?;
+    marks::write(&path, &marks::load(&data_dir(&app)?)?)?;
+    Ok(Some(path))
+}
+
+#[derive(Serialize)]
+struct Imported {
+    jogos: usize,
+    aviso: Option<String>,
+}
+
+/// Merges a file made by export or backup. None when the user cancels.
+#[tauri::command]
+async fn import_marks(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Option<Imported>, String> {
+    let Some(picked) = app.dialog().file().add_filter("Estante", &["json"]).blocking_pick_file() else {
+        return Ok(None);
+    };
+    let bytes = std::fs::read(picked.into_path().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let _held = lock.0.lock().map_err(|e| e.to_string())?;
+    let dir = data_dir(&app)?;
+    let jogos = marks::import(&dir, &bytes)?;
+    let aviso = run_backup(&dir, &marks::load(&dir)?).err();
+    Ok(Some(Imported { jogos, aviso }))
+}
+
+/// The version waiting on GitHub, or none when this one is the latest.
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
+    let up = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    Ok(up.map(|u| u.version))
+}
+
+/// Downloads the new version, checks its signature and runs the installer, which reopens the app.
+#[tauri::command]
+async fn install_update(app: AppHandle, busy: State<'_, Busy>) -> Result<(), String> {
+    if busy.0.load(Ordering::SeqCst) {
+        return Err("espere a atualização da biblioteca terminar".into());
     }
-    write_json(&p, &m)
+    let up = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    let up = up.ok_or("o app já está na versão mais nova")?;
+    let mut done = 0;
+    up.download_and_install(
+        |n, total| {
+            done += n;
+            say(&app, "Baixando a versão nova (KB)", done / 1024, total.unwrap_or(0) as usize / 1024);
+        },
+        || say(&app, "Instalando a versão nova", 0, 0),
+    )
+    .await
+    .map_err(|e| e.to_string())?;
+    app.restart();
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Busy(AtomicBool::new(false)))
-        .invoke_handler(tauri::generate_handler![load_games, refresh, play, get_marks, set_mark])
+        .manage(MarksLock(Mutex::new(())))
+        .invoke_handler(tauri::generate_handler![
+            load_games,
+            refresh,
+            play,
+            get_marks,
+            set_mark,
+            backup_dir,
+            choose_backup_dir,
+            stop_backup,
+            export_marks,
+            import_marks,
+            check_update,
+            install_update
+        ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");
 }

@@ -1,11 +1,10 @@
 # Dados pessoais gerados localmente
 data/
-site/games.json
-
-__pycache__/
-*.pyc
 
 # App Rust/Tauri
 app/node_modules/
 app/src-tauri/target/
 app/src-tauri/gen/
+
+# Chave que assina as atualizações: nunca vai para o Git
+*.key

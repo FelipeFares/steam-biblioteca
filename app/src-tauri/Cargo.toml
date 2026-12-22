@@ -1,6 +1,6 @@
 [package]
 name = "estante-steam"
-version = "0.1.0"
+version = "0.2.0"
 description = "Explore sua biblioteca Steam cruzando duração, nota do Metacritic e estilo de jogo"
 edition = "2021"
 license = "MIT"
@@ -21,6 +21,8 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "coo
 tokio = { version = "1", features = ["time", "sync"] }
 regex = "1"
 open = "5"
+tauri-plugin-dialog = "2"
+tauri-plugin-updater = "2"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["time", "sync", "rt", "macros"] }
