@@ -1,4 +1,4 @@
-//! What the user says about each game: status, where it was played and a score.
+//! What the user says about each game: status, where it was played, a score and corrected times.
 //! Lives in estante.json, apart from the data that a refresh rebuilds.
 
 use serde::{Deserialize, Serialize};
@@ -37,13 +37,45 @@ impl Mark {
 
 pub type Marks = BTreeMap<u32, Mark>;
 
+/// Times in hours that replace HowLongToBeat's automatic match. All empty: the game has no known time.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+pub struct Time {
+    /// The HowLongToBeat game the user picked; none when the hours were typed in.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nome: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub h: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hp: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hf: Option<f64>,
+}
+
+impl Time {
+    pub fn check(&self) -> Result<(), String> {
+        if [self.h, self.hp, self.hf].into_iter().flatten().any(|h| !(h > 0.0 && h <= 10_000.0)) {
+            return Err("as horas precisam ser maiores que zero e no máximo 10.000".into());
+        }
+        Ok(())
+    }
+}
+
+/// Everything the user wrote, as saved, backed up and exported.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct Shelf {
+    pub jogos: Marks,
+    pub duracoes: BTreeMap<u32, Time>,
+}
+
 #[derive(Serialize, Deserialize)]
 struct File {
     versao: u32,
     jogos: Marks,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    duracoes: BTreeMap<u32, Time>,
 }
 
-pub fn parse(bytes: &[u8]) -> Result<Marks, String> {
+pub fn parse(bytes: &[u8]) -> Result<Shelf, String> {
     let f: File = serde_json::from_slice(bytes).map_err(|e| format!("o arquivo não é uma cópia da estante ({e})"))?;
     if f.versao > VERSION {
         return Err("o arquivo é de uma versão mais nova do app".into());
@@ -51,20 +83,24 @@ pub fn parse(bytes: &[u8]) -> Result<Marks, String> {
     for (id, m) in &f.jogos {
         m.check().map_err(|e| format!("jogo {id}: {e}"))?;
     }
-    Ok(f.jogos)
+    for (id, t) in &f.duracoes {
+        t.check().map_err(|e| format!("jogo {id}: {e}"))?;
+    }
+    Ok(Shelf { jogos: f.jogos, duracoes: f.duracoes })
 }
 
 /// Writes through a temporary file, so a crash never leaves half a file behind.
-pub fn write(path: &Path, marks: &Marks) -> Result<(), String> {
+pub fn write(path: &Path, shelf: &Shelf) -> Result<(), String> {
     let tmp = path.with_extension("tmp");
-    let body = serde_json::to_vec_pretty(&File { versao: VERSION, jogos: marks.clone() }).map_err(|e| e.to_string())?;
+    let file = File { versao: VERSION, jogos: shelf.jogos.clone(), duracoes: shelf.duracoes.clone() };
+    let body = serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())?;
     std::fs::write(&tmp, body).map_err(|e| format!("não consegui gravar {}: {e}", path.display()))?;
     std::fs::rename(&tmp, path).map_err(|e| format!("não consegui gravar {}: {e}", path.display()))
 }
 
-/// The saved marks. A damaged file is an error, never an empty list: saving over it would lose everything.
+/// What was saved. A damaged file is an error, never an empty list: saving over it would lose everything.
 /// The first time, brings over the "Já joguei" marks of version 0.1.
-pub fn load(dir: &Path) -> Result<Marks, String> {
+pub fn load(dir: &Path) -> Result<Shelf, String> {
     let read = |p: &Path| match std::fs::read(p) {
         Ok(b) => Ok(Some(b)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
@@ -73,39 +109,41 @@ pub fn load(dir: &Path) -> Result<Marks, String> {
     if let Some(b) = read(&dir.join(FILE))? {
         return parse(&b).map_err(|e| format!("{FILE}: {e}"));
     }
-    let Some(b) = read(&dir.join(OLD_FILE))? else { return Ok(Marks::new()) };
+    let Some(b) = read(&dir.join(OLD_FILE))? else { return Ok(Shelf::default()) };
     let old: BTreeMap<u32, String> = serde_json::from_slice(&b).map_err(|e| format!("{OLD_FILE}: {e}"))?;
-    let marks = old
+    let jogos = old
         .into_iter()
         .map(|(id, onde)| (id, Mark { status: "joguei".into(), onde: Some(onde), nota: None }))
         .collect();
-    save(dir, &marks)?;
-    Ok(marks)
+    let shelf = Shelf { jogos, ..Default::default() };
+    save(dir, &shelf)?;
+    Ok(shelf)
 }
 
-pub fn save(dir: &Path, marks: &Marks) -> Result<(), String> {
-    write(&dir.join(FILE), marks)
+pub fn save(dir: &Path, shelf: &Shelf) -> Result<(), String> {
+    write(&dir.join(FILE), shelf)
 }
 
-/// Merges an imported file into the saved marks; the file wins where both have the game.
+/// Merges an imported file into what is saved; the file wins where both have the game.
 /// What was saved before stays in estante.antes-da-importacao.json.
 pub fn import(dir: &Path, bytes: &[u8]) -> Result<usize, String> {
     let new = parse(bytes)?;
     let mut all = load(dir)?;
     write(&dir.join("estante.antes-da-importacao.json"), &all)?;
-    let n = new.len();
-    all.extend(new);
+    let n = new.jogos.keys().chain(new.duracoes.keys()).collect::<std::collections::BTreeSet<_>>().len();
+    all.jogos.extend(new.jogos);
+    all.duracoes.extend(new.duracoes);
     save(dir, &all)?;
     Ok(n)
 }
 
 /// One copy per day in the folder the user chose, keeping the last ten.
-pub fn backup(dest: &Path, marks: &Marks, (y, m, d): (i32, u32, u32)) -> Result<PathBuf, String> {
+pub fn backup(dest: &Path, shelf: &Shelf, (y, m, d): (i32, u32, u32)) -> Result<PathBuf, String> {
     if !dest.is_dir() {
         return Err(format!("a pasta {} não está disponível", dest.display()));
     }
     let path = dest.join(format!("{PREFIX}{y:04}-{m:02}-{d:02}.json"));
-    write(&path, marks)?;
+    write(&path, shelf)?;
     let mut ours: Vec<PathBuf> = std::fs::read_dir(dest)
         .map_err(|e| e.to_string())?
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -147,13 +185,17 @@ mod tests {
         Mark { status: status.into(), onde: None, nota }
     }
 
+    fn shelf<const N: usize>(m: [(u32, Mark); N]) -> Shelf {
+        Shelf { jogos: Marks::from(m), ..Default::default() }
+    }
+
     #[test]
     fn brings_over_old_marks() {
         let t = Tmp::new("migra");
         std::fs::write(t.0.join(OLD_FILE), r#"{"70":"Antes de ter Steam","501300":"PS5"}"#).unwrap();
         let m = load(&t.0).unwrap();
-        assert_eq!(m[&501300], Mark { status: "joguei".into(), onde: Some("PS5".into()), nota: None });
-        assert_eq!(m.len(), 2);
+        assert_eq!(m.jogos[&501300], Mark { status: "joguei".into(), onde: Some("PS5".into()), nota: None });
+        assert_eq!(m.jogos.len(), 2);
         // from then on only the new file counts
         std::fs::write(t.0.join(OLD_FILE), "{}").unwrap();
         assert_eq!(load(&t.0).unwrap(), m);
@@ -162,7 +204,7 @@ mod tests {
     #[test]
     fn damaged_file_is_an_error() {
         let t = Tmp::new("quebrado");
-        assert!(load(&t.0).unwrap().is_empty());
+        assert!(load(&t.0).unwrap() == Shelf::default());
         std::fs::write(t.0.join(FILE), "{\"versao\":1,\"jog").unwrap();
         assert!(load(&t.0).is_err());
     }
@@ -170,14 +212,15 @@ mod tests {
     #[test]
     fn import_merges_and_keeps_a_copy() {
         let t = Tmp::new("importa");
-        save(&t.0, &Marks::from([(1, mark("quero", None)), (2, mark("zerei", Some(9)))])).unwrap();
-        let file = br#"{"versao":1,"jogos":{"2":{"status":"abandonei"},"3":{"status":"zerei","nota":10}}}"#;
-        assert_eq!(import(&t.0, file).unwrap(), 2);
+        save(&t.0, &shelf([(1, mark("quero", None)), (2, mark("zerei", Some(9)))])).unwrap();
+        let file = br#"{"versao":1,"jogos":{"2":{"status":"abandonei"},"3":{"status":"zerei","nota":10}},"duracoes":{"3":{"h":4.5},"9":{}}}"#;
+        assert_eq!(import(&t.0, file).unwrap(), 3);
         let m = load(&t.0).unwrap();
-        assert_eq!((m[&1].status.as_str(), m[&2].status.as_str(), m[&3].nota), ("quero", "abandonei", Some(10)));
+        assert_eq!((m.jogos[&1].status.as_str(), m.jogos[&2].status.as_str(), m.jogos[&3].nota), ("quero", "abandonei", Some(10)));
+        assert_eq!((m.duracoes[&3].h, &m.duracoes[&9]), (Some(4.5), &Time::default()));
         let before = parse(&std::fs::read(t.0.join("estante.antes-da-importacao.json")).unwrap()).unwrap();
-        assert_eq!(before[&2], mark("zerei", Some(9)));
-        for bad in [r#"{"games":[]}"#, r#"{"versao":1,"jogos":{"1":{"status":"x"}}}"#, r#"{"versao":1,"jogos":{"1":{"status":"zerei","nota":11}}}"#] {
+        assert_eq!(before.jogos[&2], mark("zerei", Some(9)));
+        for bad in [r#"{"games":[]}"#, r#"{"versao":1,"jogos":{"1":{"status":"x"}}}"#, r#"{"versao":1,"jogos":{"1":{"status":"zerei","nota":11}}}"#, r#"{"versao":1,"jogos":{},"duracoes":{"1":{"h":0}}}"#] {
             assert!(import(&t.0, bad.as_bytes()).is_err(), "{bad}");
         }
         assert_eq!(load(&t.0).unwrap(), m);
@@ -188,13 +231,13 @@ mod tests {
         let t = Tmp::new("copia");
         std::fs::write(t.0.join("minha-estante-notas.json"), "x").unwrap();
         for d in 1..=12 {
-            backup(&t.0, &Marks::from([(d, mark("quero", None))]), (2026, 1, d)).unwrap();
+            backup(&t.0, &shelf([(d, mark("quero", None))]), (2026, 1, d)).unwrap();
         }
         let mut n: Vec<_> = std::fs::read_dir(&t.0).unwrap().map(|e| e.unwrap().file_name().into_string().unwrap()).collect();
         n.sort();
         assert_eq!(n.len(), 11);
         assert_eq!(n[0], "minha-estante-2026-01-03.json");
         assert!(n.contains(&"minha-estante-notas.json".to_string()));
-        assert!(backup(&t.0.join("sumiu"), &Marks::new(), (2026, 1, 1)).is_err());
+        assert!(backup(&t.0.join("sumiu"), &Shelf::default(), (2026, 1, 1)).is_err());
     }
 }

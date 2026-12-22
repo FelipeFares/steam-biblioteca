@@ -238,6 +238,37 @@ pub fn sim(a: &str, b: &str) -> f64 {
     s
 }
 
+fn hours(r: &Value, k: &str) -> Option<f64> {
+    r[k].as_f64().map(|x| (x / 360.0).round() / 10.0).filter(|x| *x > 0.0)
+}
+
+/// A search result for the user to choose from.
+#[derive(Debug, Serialize)]
+pub struct Found {
+    pub nome: String,
+    pub ano: Option<i64>,
+    pub dlc: bool,
+    pub h: Option<f64>,
+    pub hp: Option<f64>,
+    pub hf: Option<f64>,
+}
+
+pub fn found(results: &[Value]) -> Vec<Found> {
+    results
+        .iter()
+        .filter_map(|r| {
+            Some(Found {
+                nome: r["game_name"].as_str()?.to_string(),
+                ano: r["release_world"].as_i64().filter(|y| *y > 0),
+                dlc: r["game_type"].as_str().unwrap_or("game") != "game",
+                h: hours(r, "comp_main"),
+                hp: hours(r, "comp_plus"),
+                hf: hours(r, "comp_100"),
+            })
+        })
+        .collect()
+}
+
 /// Picks the result that is this game, or None when no result is close enough.
 pub fn pick(results: &[Value], name: &str, year: Option<i32>) -> Option<Entry> {
     let mut best: Option<(f64, &Value)> = None;
@@ -263,7 +294,7 @@ pub fn pick(results: &[Value], name: &str, year: Option<i32>) -> Option<Entry> {
     if s < 0.55 || base < MIN_SIM {
         return None;
     }
-    let h = |k: &str| r[k].as_f64().filter(|x| *x > 0.0).map(|x| (x / 360.0).round() / 10.0);
+    let h = |k: &str| hours(r, k);
     Some(Entry {
         hltb_id: r["game_id"].as_i64(),
         hltb_name: Some(rn.to_string()),
@@ -305,6 +336,17 @@ mod tests {
             let rs = c.search("Celeste").await.map_err(|e| format!("{e:?}")).unwrap();
             assert!(pick(&rs, "Celeste", Some(2018)).is_some());
         });
+    }
+
+    #[test]
+    fn lists_results_to_choose_from() {
+        let r = found(&[
+            json!({"game_name": "Ys I", "release_world": 1987, "comp_main": 21600, "comp_plus": 0, "comp_100": 10}),
+            json!({"game_name": "Extra", "game_type": "dlc"}),
+        ]);
+        assert_eq!((r[0].nome.as_str(), r[0].ano, r[0].dlc), ("Ys I", Some(1987), false));
+        assert_eq!((r[0].h, r[0].hp, r[0].hf), (Some(6.0), None, None));
+        assert!(r[1].dlc && r[1].h.is_none());
     }
 
     #[test]

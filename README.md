@@ -17,7 +17,8 @@ Em [Releases](https://github.com/FelipeFares/steam-biblioteca/releases), baixe o
 - Na primeira vez, ele lê a biblioteca do cliente Steam deste PC e busca a duração de cada jogo no HowLongToBeat, um por vez. Numa biblioteca de ~3.000 jogos, isso leva cerca de uma hora. Depois, ele se atualiza sozinho ao abrir, e só busca os jogos novos.
 - **Jogar na Steam** abre o jogo direto no cliente Steam.
 - Cada jogo pode ter um **status** (quero jogar, jogando, já joguei, zerei, abandonei, não me interessa), o lugar onde você jogou e uma nota de 0 a 10.
-- **Seus dados** guarda uma cópia dos status e notas numa pasta que você escolhe, como a do OneDrive, e também exporta e importa.
+- **Corrigir duração** troca um tempo errado ou ausente: você escolhe o jogo certo no HowLongToBeat ou digita as horas. Atualizar a biblioteca não desfaz a correção.
+- **Seus dados** guarda uma cópia dos status, notas e correções numa pasta que você escolhe, como a do OneDrive, e também exporta e importa.
 - Quando sai uma versão nova, aparece o botão **Instalar a versão…**. (A 0.1.0 não tem isso: para sair dela, baixe o instalador.)
 - Os dados ficam em `%APPDATA%\io.github.felipefares.estantesteam`.
 - O instalador não é assinado: o Windows pode avisar que o editor é desconhecido. Clique em "Mais informações" e depois em "Executar assim mesmo".
@@ -55,6 +56,6 @@ A pasta da Steam e a conta são detectadas automaticamente. Se houver mais de um
 
 - **Dados pessoais:** a biblioteca, os status e as notas ficam só no seu computador, e na pasta de cópia, se você escolher uma. Pela internet, o app envia o nome dos jogos ao HowLongToBeat para buscar a duração, e baixa a lista de tags da Steam, as fontes do Google Fonts e, do GitHub, as versões novas.
 - **HowLongToBeat:** não tem API oficial. O app consulta um jogo por vez, com pausas, e espera quando o site pede (HTTP 429). Respeite o site: não aumente o ritmo.
-- O pareamento com o HowLongToBeat é feito pelo nome (mais o ano de lançamento), então alguns jogos podem ser associados à versão errada.
+- O pareamento com o HowLongToBeat é feito pelo nome (mais o ano de lançamento), então alguns jogos podem ser associados à versão errada. Use **Corrigir duração** nesses casos.
 - Jogos que são só multiplayer geralmente não têm tempo de campanha.
 - O formato binário do cache da Steam não é documentado e pode mudar com atualizações do cliente.

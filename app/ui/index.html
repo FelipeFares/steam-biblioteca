@@ -21,6 +21,7 @@ a{color:var(--blue)}
 nav{position:sticky;top:0;z-index:5;background:#0b141ccc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;gap:4px 18px;align-items:center;flex-wrap:wrap;padding:10px max(5vw,16px)}
 nav b{font-family:"Barlow Condensed";font-size:21px;margin-right:auto}
+#ver{font:500 13px Barlow;color:var(--mute);white-space:nowrap}
 nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 4px}
 nav a:hover{color:var(--blue)}
 .appbtn{font:600 15px Barlow;background:var(--hot);color:#1a0b06;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
@@ -37,6 +38,14 @@ dialog{width:min(560px,calc(100vw - 32px));background:var(--panel);color:var(--i
 dialog::backdrop{background:#060b10cc}
 #rev h3{font-size:30px;margin:6px 0}
 #revq{font-size:18px;margin:10px 0 14px}
+.link{font:500 13px Barlow;background:none;border:0;color:var(--blue);padding:6px 2px;min-height:32px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#fix{width:min(640px,calc(100vw - 32px))}
+#fix h3{font-size:28px;margin:0 0 6px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px}
+.row label{flex:1 1 130px}
+#fixlist{display:grid;gap:4px;margin-top:10px;max-height:38vh;overflow-y:auto}
+.res{display:flex;justify-content:space-between;gap:12px;align-items:center;text-align:left;font:16px Barlow;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:9px 12px;min-height:44px;cursor:pointer}
+.res:hover{border-color:var(--blue)}
 #revbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 #revbtns .hint{background:var(--blue);color:#06202f;border-color:var(--blue)}
 .appmsg{color:var(--mute);min-height:1.55em}
@@ -99,7 +108,7 @@ footer p{max-width:80ch}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha estante Steam</b><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></span></div></nav>
+<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></span></div></nav>
 
 <header class="band hero" id="mapa"><div class="wrap">
   <h1 id="headline">Carregando sua biblioteca…</h1>
@@ -141,6 +150,16 @@ footer p{max-width:80ch}
   <p class="appmsg" id="revmsg" role="status"></p>
 </dialog>
 
+<dialog id="fix" aria-labelledby="fixt">
+  <h3 id="fixt"></h3>
+  <p class="lead" style="margin:0" id="fixnow"></p>
+  <form class="row" id="fixform"><label>Procurar no HowLongToBeat<input id="fixq" type="search" required></label><button class="btn" id="fixgo">Procurar</button></form>
+  <div id="fixlist"></div>
+  <form class="row" id="fixman"><label>Campanha, em horas<input id="fixh" inputmode="decimal"></label><label>Completo, em horas<input id="fixf" inputmode="decimal"></label><button class="btn">Salvar horas</button></form>
+  <div class="tools"><button class="btn" id="fixnone" type="button">Sem duração</button><button class="btn" id="fixauto" type="button">Voltar à automática</button><button class="btn" id="fixend" type="button">Fechar</button></div>
+  <p class="appmsg" id="fixmsg" role="status"></p>
+</dialog>
+
 <section class="band" id="proximos"><div class="wrap">
   <h2>Mais sugestões</h2>
   <p class="lead" id="picklead">Jogos que você ainda não jogou, começando pelos marcados como “Quero jogar”. Respeita o estilo e os filtros escolhidos; “Não me interessa” tira o jogo daqui.</p>
@@ -154,7 +173,7 @@ footer p{max-width:80ch}
     <label>Buscar<input id="q" type="search" placeholder="Nome do jogo"></label>
     <label>Estilo<select id="fs"></select></label>
     <label>Mecânica<select id="fm"></select></label>
-    <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option></select></label>
+    <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option><option value="fixed">Corrigida por mim</option></select></label>
     <label>Nota mínima (Metacritic)<select id="fn"><option value="0">Qualquer</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option><option value="90">90+</option><option value="-1">Sem nota</option></select></label>
     <label>Situação<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei (qualquer status)</option></select></label>
     <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="y">Mais recentes</option><option value="n">Nome</option></select></label>
@@ -166,14 +185,14 @@ footer p{max-width:80ch}
 
 <section class="band" id="dados"><div class="wrap">
   <h2>Seus dados</h2>
-  <p class="lead">Seus status e notas ficam só neste computador. Escolha uma pasta, como a do OneDrive, para o app guardar uma cópia a cada mudança. Ele mantém as dos últimos dez dias em que você mudou algo.</p>
+  <p class="lead">Seus status, notas e correções ficam só neste computador. Escolha uma pasta, como a do OneDrive, para o app guardar uma cópia a cada mudança. Ele mantém as dos últimos dez dias em que você mudou algo.</p>
   <p id="bkp"></p>
   <div class="tools"><button class="btn" id="bkset" type="button">Escolher pasta da cópia</button><button class="btn" id="bkoff" type="button" hidden>Parar de copiar</button><button class="btn" id="exp" type="button">Exportar</button><button class="btn" id="imp" type="button">Importar</button></div>
   <p class="appmsg" id="datamsg" role="status"></p>
 </div></section>
 
 <footer class="band"><div class="wrap">
-  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span>.</p>
+  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada, e “Corrigir duração” resolve. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span>.</p>
 </div></footer>
 
 <script src="escolha.js"></script>
@@ -195,6 +214,7 @@ const stOf=g=>Escolha.statusOf(g,M);
 const pl=g=>Escolha.played(g,M);
 const open=g=>Escolha.candidate(g,M); // still to be played
 const skip=g=>stOf(g)==='ignorar';
+const F=E.times=new Map(); // id -> {nome, h, hp, hf} corrigidos
 const kept=new Set(); // just changed here: stay on screen until the filters change
 const WHERE=['Fora da Steam','PS5','PS4','PS3 ou anterior','Xbox','Nintendo','Celular','Antes de ter Steam','Outro'];
 try{Object.assign(st,JSON.parse(localStorage.getItem('estante')||'{}'),{page:0})}catch(e){}
@@ -205,7 +225,7 @@ function pass(g,skip){
   if(skip==='style')return true;
   if(st.mech&&!g.m.includes(st.mech)&&!g.w.includes(st.mech))return false;
   if(st.q&&!g.n.toLowerCase().includes(st.q.toLowerCase()))return false;
-  if(st.hr==='none'){if(g.h)return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
+  if(st.hr==='none'){if(g.h&&!kept.has(g.i))return false}else if(st.hr==='fixed'){if(!F.has(g.i)&&!kept.has(g.i))return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
   if(st.min===-1){if(g.mc)return false}else if(st.min&&!(g.mc>=st.min))return false;
   if(st.played&&!kept.has(g.i)){
     if(st.played==='0'&&(pl(g)||skip(g)))return false;
@@ -312,7 +332,7 @@ function markBox(g){
     const w=[['','Na Steam'],...WHERE.map(x=>[x,x])];if(m.onde&&!WHERE.includes(m.onde))w.push([m.onde,m.onde]);
     h+=`<select data-k="onde" data-g="${id}" aria-label="Onde jogou ${n}">${opts(w,m.onde||'')}</select><select data-k="nota" data-g="${id}" aria-label="Sua nota para ${n}">${opts(NOTAS,m.nota??'')}</select>`;
   }
-  return `<div class="mk">${h}</div>`;
+  return `<div class="mk">${h}<button class="link" type="button" data-f="${id}" aria-label="Corrigir a duração de ${n}">Corrigir duração</button></div>`;
 }
 function change(id,k,v){
   const g=G.find(x=>x.i===id),old=M.get(id),m={...(old||{})};
@@ -349,6 +369,65 @@ function list(){
 }
 
 function render(){save();legend();draw();hojeDraw();picks();list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.style}
+// Durações corrigidas: valem no lugar da automática, que continua guardada em g.auto
+function applyTimes(){
+  for(const g of G){
+    g.auto??={h:g.h,hp:g.hp,hf:g.hf};
+    const t=F.get(g.i);
+    for(const k of ['h','hp','hf'])g[k]=t?t[k]??null:g.auto[k];
+  }
+}
+E.refreshTimes=()=>{if(!G.length)return;applyTimes();styles();E.refreshMarks()};
+let fixing=null,asked=0;
+const num=v=>{const x=v.trim().replace(',','.');return x===''?null:/^\d+(\.\d+)?$/.test(x)?+x:NaN};
+const span=t=>[t.h&&fmtH(t.h)+' de campanha',t.hf&&fmtH(t.hf)+' para 100%'].filter(Boolean).join(', ')||'sem duração';
+function fixShow(){
+  const g=fixing,t=F.get(g.i);
+  $('#fixt').textContent=g.n;
+  $('#fixnow').textContent=t?`Corrigida por você: ${span(t)}${t.nome?', de “'+t.nome+'”':''}.`:`Automática: ${span(g)}${g.hn?', de “'+g.hn+'” no HowLongToBeat':''}.`;
+  $('#fixh').value=g.h?String(g.h).replace('.',','):'';$('#fixf').value=g.hf?String(g.hf).replace('.',','):'';
+  $('#fixauto').disabled=!t;
+}
+function fixOpen(id){
+  fixing=G.find(g=>g.i===id);if(!fixing)return;
+  asked++;$('#fixq').value=fixing.n.replace(/\s*\(\d{4}\)$/,'');$('#fixlist').innerHTML='';$('#fixmsg').textContent='';$('#fixgo').disabled=false;
+  fixShow();$('#fix').showModal();$('#fixq').focus();
+}
+async function fixSave(t){
+  const g=fixing;
+  $('#fixmsg').textContent='';
+  try{
+    const warn=await E.saveTime(g.i,t);
+    if(t)F.set(g.i,t);else F.delete(g.i);
+    kept.add(g.i);E.refreshTimes();
+    if(fixing!==g)return;
+    fixShow();$('#fixmsg').textContent='Salvo.'+(warn?' Mas a cópia de segurança falhou: '+warn:'');
+  }catch(e){if(fixing===g)$('#fixmsg').textContent='Não consegui salvar: '+e}
+}
+let results=[];
+$('#fixform').onsubmit=async e=>{
+  e.preventDefault();
+  const n=++asked;$('#fixgo').disabled=true;$('#fixmsg').textContent='Procurando…';$('#fixlist').innerHTML='';
+  try{
+    const r=await E.searchTimes($('#fixq').value);if(n!==asked)return;
+    results=r;
+    $('#fixlist').innerHTML=r.map((x,i)=>`<button class="res" type="button" data-x="${i}"><span>${esc(x.nome)} <span class="dim">${[x.ano,x.dlc&&'DLC'].filter(Boolean).join(' · ')}</span></span><span class="dim">${esc(span(x))}</span></button>`).join('');
+    $('#fixmsg').textContent=r.length?'Escolha o jogo certo.':'Nada encontrado. Tente só parte do nome, ou digite as horas.';
+  }catch(x){if(n===asked)$('#fixmsg').textContent='Não deu certo: '+x}
+  if(n===asked)$('#fixgo').disabled=false;
+};
+$('#fixlist').onclick=e=>{const b=e.target.closest('[data-x]');if(!b)return;const {nome,h,hp,hf}=results[+b.dataset.x];fixSave({nome,h,hp,hf})};
+$('#fixman').onsubmit=e=>{
+  e.preventDefault();
+  const h=num($('#fixh').value),hf=num($('#fixf').value);
+  if([h,hf].some(x=>x!==null&&!(x>0&&x<=10000))||(h===null&&hf===null)){$('#fixmsg').textContent='Digite as horas em número, como 7,5.';return}
+  fixSave({nome:null,h,hp:null,hf});
+};
+$('#fixnone').onclick=()=>fixSave({nome:null,h:null,hp:null,hf:null});
+$('#fixauto').onclick=()=>fixSave(null);
+$('#fixend').onclick=()=>$('#fix').close();
+$('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(g)document.querySelector(`[data-f="${g.i}"]`)?.focus({preventScroll:true})});
+
 // O que jogo hoje?
 const TIMES=[[4,'Uma noite (até 4 h)','cabe numa noite'],[12,'Um fim de semana (até 12 h)','cabe num fim de semana'],[30,'Algumas semanas (até 30 h)','cabe em algumas semanas'],[null,'Sem limite','']];
 const seen=new Set();
@@ -418,7 +497,7 @@ $('#rev').addEventListener('close',()=>{hojePick();hojeDraw();$('#revgo').focus(
 $('#rev').addEventListener('keydown',e=>{const b=REVBTN[+e.key-1];if(b&&e.target.tagName!=='SELECT'&&!e.ctrlKey&&!e.altKey&&!e.repeat){e.preventDefault();revAnswer(b[0])}});
 
 const setStyle=i=>{kept.clear();st.style=st.style===i&&i>=0?-1:i;st.page=0;render()};
-document.addEventListener('click',e=>{const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){kept.clear();st.pick=m.dataset.m;render()}});
+document.addEventListener('click',e=>{const fb=e.target.closest('[data-f]');if(fb){fixOpen(+fb.dataset.f);return}const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){kept.clear();st.pick=m.dataset.m;render()}});
 document.addEventListener('change',e=>{const w=e.target.closest('[data-k]');if(w)change(+w.dataset.g,w.dataset.k,w.value)});
 const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>{kept.clear();st[k]=num?+e.target.value:e.target.value;st.page=0;render()});
 bind('#q','q');bind('#fs','style',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
@@ -429,7 +508,7 @@ $('#fp').insertAdjacentHTML('beforeend',STATUS.map(([k,n])=>`<option value="s:${
 function sync(){$('#q').value=st.q;$('#fs').value=st.style;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fo').value=st.sort}
 
 function load(d){
-  S=d.styles;G=d.games;
+  S=d.styles;G=d.games;applyTimes();
   $('#upd').textContent=d.updated||'';
   $('#fs').innerHTML='<option value="-1">Todos</option>'+S.map((s,i)=>`<option value="${i}">${esc(s[1])}</option>`).join('');
   const cnt={};for(const g of G)for(const t of g.m.concat(g.w))cnt[t]=(cnt[t]||0)+1;
@@ -462,9 +541,13 @@ E.saveMark=async(id,mark,undo)=>{
   try{const warn=await invoke('set_mark',{id,mark});stat(warn?'Salvo, mas a cópia de segurança falhou: '+warn:'')}
   catch(e){undo();stat('Não consegui salvar: '+e);$('#revmsg').textContent='Não consegui salvar a última resposta: '+e}
 };
+E.saveTime=(id,time)=>invoke('set_time',{id,time});
+E.searchTimes=name=>invoke('search_times',{name});
 async function marks(){
   const m=await invoke('get_marks');
+  const t=await invoke('get_times');
   E.marks.clear();for(const [id,x] of Object.entries(m))E.marks.set(+id,x);
+  E.times.clear();for(const [id,x] of Object.entries(t))E.times.set(+id,x);
 }
 
 T.event.listen('progresso',ev=>{const p=ev.payload;stat(p.total?`${p.etapa}: ${p.feito} de ${p.total}`:p.etapa+'…')});
@@ -495,12 +578,13 @@ act('#bkoff',async()=>{await invoke('stop_backup');bkp(null);say('As cópias já
 act('#exp',async()=>{const p=await invoke('export_marks');if(p)say('Exportado para '+p)});
 act('#imp',async()=>{
   const r=await invoke('import_marks');if(!r)return;
-  await marks();E.refreshMarks();
+  await marks();E.refreshTimes();
   say(n(r.jogos,'jogo importado','jogos importados')+'.'+(r.aviso?' A cópia de segurança falhou: '+r.aviso:''));
 });
 
 (async()=>{
   invoke('backup_dir').then(bkp,()=>bkp(null));
+  T.app.getVersion().then(v=>{$('#ver').textContent='v'+v},console.warn);
   lookForUpdate();
   let lost='';
   try{await marks()}catch(e){lost='Não consegui ler seus status, e nada será gravado por cima: '+e}
