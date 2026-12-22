@@ -3,7 +3,7 @@ mod hltb;
 mod marks;
 mod steam;
 
-use marks::{Mark, Marks};
+use marks::{Mark, Marks, Shelf, Time};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap};
@@ -20,6 +20,9 @@ struct Busy(AtomicBool);
 
 /// Held while the marks file is read, changed and written back.
 struct MarksLock(Mutex<()>);
+
+/// Kept between searches, so each one doesn't look for the endpoint and token again.
+struct Searcher(tokio::sync::Mutex<Option<hltb::Client>>);
 
 #[derive(Serialize, Clone)]
 struct Progress {
@@ -162,9 +165,9 @@ fn now() -> i64 {
 }
 
 /// Copies the marks to the user's backup folder, if there is one.
-fn run_backup(dir: &PathBuf, marks: &Marks) -> Result<(), String> {
+fn run_backup(dir: &PathBuf, shelf: &Shelf) -> Result<(), String> {
     match read_json::<Config>(&dir.join("config.json")).backup_dir {
-        Some(dest) => marks::backup(&dest, marks, steam::ymd(now())).map(|_| ()),
+        Some(dest) => marks::backup(&dest, shelf, steam::ymd(now())).map(|_| ()),
         None => Ok(()),
     }
 }
@@ -173,7 +176,7 @@ fn run_backup(dir: &PathBuf, marks: &Marks) -> Result<(), String> {
 #[tauri::command]
 fn get_marks(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Marks, String> {
     let _held = lock.0.lock().map_err(|e| e.to_string())?;
-    marks::load(&data_dir(&app)?)
+    Ok(marks::load(&data_dir(&app)?)?.jogos)
 }
 
 /// Saves one game's mark (none removes it). Returns a warning when it was saved but the backup failed.
@@ -186,11 +189,58 @@ fn set_mark(app: AppHandle, lock: State<'_, MarksLock>, id: u32, mark: Option<Ma
     let dir = data_dir(&app)?;
     let mut all = marks::load(&dir)?;
     match mark {
-        Some(m) => all.insert(id, m),
-        None => all.remove(&id),
+        Some(m) => all.jogos.insert(id, m),
+        None => all.jogos.remove(&id),
     };
     marks::save(&dir, &all)?;
     Ok(run_backup(&dir, &all).err())
+}
+
+/// The times the user corrected, by app id.
+#[tauri::command]
+fn get_times(app: AppHandle, lock: State<'_, MarksLock>) -> Result<BTreeMap<u32, Time>, String> {
+    let _held = lock.0.lock().map_err(|e| e.to_string())?;
+    Ok(marks::load(&data_dir(&app)?)?.duracoes)
+}
+
+/// Saves a corrected time (none goes back to the automatic one). A refresh never touches it.
+#[tauri::command]
+fn set_time(app: AppHandle, lock: State<'_, MarksLock>, id: u32, time: Option<Time>) -> Result<Option<String>, String> {
+    if let Some(t) = &time {
+        t.check()?;
+    }
+    let _held = lock.0.lock().map_err(|e| e.to_string())?;
+    let dir = data_dir(&app)?;
+    let mut all = marks::load(&dir)?;
+    match time {
+        Some(t) => all.duracoes.insert(id, t),
+        None => all.duracoes.remove(&id),
+    };
+    marks::save(&dir, &all)?;
+    Ok(run_backup(&dir, &all).err())
+}
+
+/// Searches HowLongToBeat for the user to pick the right game.
+#[tauri::command]
+async fn search_times(busy: State<'_, Busy>, searcher: State<'_, Searcher>, name: String) -> Result<Vec<hltb::Found>, String> {
+    if busy.0.load(Ordering::SeqCst) {
+        return Err("espere a atualização da biblioteca terminar".into());
+    }
+    let mut held = searcher.0.lock().await;
+    if held.is_none() {
+        *held = Some(hltb::Client::new()?);
+    }
+    let client = held.as_mut().ok_or("sem cliente de busca")?;
+    let mut last = String::new();
+    // the first failure may be just an expired token
+    for wait in [0, 2] {
+        tokio::time::sleep(Duration::from_secs(wait)).await;
+        match client.search(name.trim()).await {
+            Ok(rs) => return Ok(hltb::found(&rs)),
+            Err(hltb::SearchError::Retry(e) | hltb::SearchError::Fatal(e)) => last = e,
+        }
+    }
+    Err(format!("o HowLongToBeat não respondeu ({last}); tente de novo daqui a pouco"))
 }
 
 #[tauri::command]
@@ -292,12 +342,16 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Busy(AtomicBool::new(false)))
         .manage(MarksLock(Mutex::new(())))
+        .manage(Searcher(tokio::sync::Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             load_games,
             refresh,
             play,
             get_marks,
             set_mark,
+            get_times,
+            set_time,
+            search_times,
             backup_dir,
             choose_backup_dir,
             stop_backup,

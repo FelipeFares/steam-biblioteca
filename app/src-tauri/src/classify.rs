@@ -84,7 +84,7 @@ fn labels(tags: &[String], table: &[(&str, &str)], max: usize) -> Vec<String> {
         .collect()
 }
 
-/// One game as the interface reads it (same short keys as the web version's games.json).
+/// One game as the interface reads it (short keys keep games.json small).
 #[derive(Serialize)]
 pub struct Row {
     i: u32,
@@ -98,6 +98,8 @@ pub struct Row {
     h: Option<f64>,
     hp: Option<f64>,
     hf: Option<f64>,
+    /// the HowLongToBeat game the times came from
+    hn: Option<String>,
     mp: u8,
     p: f64,
 }
@@ -118,6 +120,7 @@ pub fn row(g: &Game, h: Option<&Entry>) -> Row {
         h: h.and_then(|e| e.main),
         hp: h.and_then(|e| e.plus),
         hf: h.and_then(|e| e.full),
+        hn: h.and_then(|e| e.hltb_name.clone()),
         mp: mp_only as u8,
         p: (g.played_min as f64 / 6.0).round() / 10.0,
     }
