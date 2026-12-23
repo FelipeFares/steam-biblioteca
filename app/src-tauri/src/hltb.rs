@@ -182,7 +182,7 @@ impl Client {
 pub fn clean(n: &str) -> String {
     let n: String = n.chars().filter(|c| !matches!(c, '™' | '®' | '©')).collect();
     let strip = Regex::new(
-        r"(?i)\s*[-:–]?\s*\(?(game of the year|goty|definitive|complete|enhanced|remastered|director'?s cut|anniversary|deluxe|ultimate|gold|special|collector'?s|legendary|premium|standard)( edition)?\)?\s*$",
+        r"(?i)\s*[-:–—]?\s*\(?(game of the year|goty|definitive|complete|enhanced|remastered|director['’]?s cut|anniversary|deluxe|ultimate|gold|special|collector'?s|legendary|premium|standard)( edition)?\)?\s*$",
     )
     .unwrap();
     strip.replace(&n, "").trim().to_string()
@@ -364,6 +364,8 @@ mod tests {
         assert_eq!(queries(" Portal 2 "), ["Portal 2"]);
         assert_eq!(queries("Risen™ - Gold Edition"), ["Risen™ - Gold Edition", "Risen"]);
         assert_eq!(queries("Gold Edition"), ["Gold Edition"]);
+        assert_eq!(queries("Risen — Remastered"), ["Risen — Remastered", "Risen"]);
+        assert_eq!(queries("Risen — Director’s Cut"), ["Risen — Director’s Cut", "Risen"]);
     }
 
     #[test]
