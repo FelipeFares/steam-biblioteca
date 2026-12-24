@@ -10,7 +10,7 @@
 :root{color-scheme:dark;--bg:#0e1923;--panel:#152432;--line:#24394b;--ink:#e9eff4;--mute:#9fb2c2;--blue:#66c0f4;--hot:#ff6b4a;--gold:#ffd166}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-html{scroll-padding-top:72px}
+html{scroll-padding-top:100px}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Barlow,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;font-weight:700;line-height:1.05;margin:0}
 h1{font-size:clamp(34px,5vw,52px)}
@@ -19,12 +19,13 @@ a{color:var(--blue)}
 .band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 .lead{color:var(--mute);max-width:70ch;margin:8px 0 0}
-nav{position:sticky;top:0;z-index:5;background:#0b141ccc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:4px 18px;align-items:center;flex-wrap:wrap;padding:10px max(5vw,16px)}
+nav{position:sticky;top:0;z-index:5;padding-inline:max(5vw,16px);background:#0b141ccc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav .wrap{display:flex;gap:4px 18px;align-items:center;flex-wrap:wrap;padding:10px 0 6px}
 nav b{font-family:"Barlow Condensed";font-size:21px;margin-right:auto}
 #ver{font:500 13px Barlow;color:var(--mute);white-space:nowrap}
 nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 4px}
 nav a:hover{color:var(--blue)}
+#novosnav span{font:700 14px Barlow;background:var(--gold);color:#1a1300;border-radius:999px;padding:1px 8px}
 .appbtn{font:600 15px Barlow;background:var(--hot);color:#1a0b06;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
 .appbtn.alt{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}
@@ -49,10 +50,42 @@ dialog::backdrop{background:#060b10cc}
 .res:hover{border-color:var(--blue)}
 #revbtns{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
 #revbtns .hint{background:var(--blue);color:#06202f;border-color:var(--blue)}
+.novosp{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px;margin-top:16px}
+.novo{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.bar2 h2,.bar2 h3{color:var(--ink);margin:0}
+.novo h3{font-size:22px}
+.novo h3 a{color:var(--ink);text-decoration:none}
+.novo h3 a:hover{color:var(--blue)}
+.novo>div{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
+#novosbar{position:sticky;bottom:12px;width:fit-content;margin:12px 0 0;background:var(--panel);border:1px solid var(--blue);border-radius:8px;padding:4px 14px;box-shadow:0 6px 20px #0009}
+#novosbar .link{font-size:15px;font-weight:600;margin-left:6px}
+.quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:4px}
+.quick button{font:600 14px Barlow;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-height:34px;cursor:pointer}
+.quick button:hover{border-color:var(--blue)}
+.capa{display:grid;place-items:center;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:linear-gradient(160deg,color-mix(in srgb,var(--c,#66c0f4) 45%,#0e1923),#0e1923);font:700 26px "Barlow Condensed",sans-serif;color:#ffffffb0}
+.capa img{width:100%;height:100%;object-fit:cover;display:block}
+.capa img.wide{object-fit:contain}
+#tem{width:min(680px,calc(100vw - 32px))}
+#tem[open]{display:flex;flex-direction:column;max-height:calc(100vh - 40px)}
+#tem h3{font-size:30px}
+#temmsg{color:var(--ink);font-weight:600;margin:12px 0 8px}
+#temform{display:grid;gap:10px;justify-items:start;margin-top:12px}
+#temform label{width:100%}
+#temlist{list-style:none;margin:0;padding:0;display:grid;gap:4px;overflow-y:auto}
+#temlist:not(:empty){min-height:90px}
+.ans{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;background:var(--bg);border:1px solid var(--line);border-left-width:4px;border-radius:8px;padding:8px 12px}
+.ans.sim{border-left-color:#66d17a}
+.ans.talvez{border-left-color:var(--gold)}
+.ans .capa{font-size:14px;border-radius:4px}
+.ans p{margin:0;font-size:14px;color:var(--mute)}
+.ans .r{font-weight:600}
+.ans.sim .r{color:#66d17a}
+.ans.talvez .r{color:var(--gold)}
+.ans.nao .r{color:var(--ink)}
 .appmsg{color:var(--mute);min-height:1.55em}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .play{font:600 13px Barlow;background:var(--blue);color:#06202f;border:0;border-radius:6px;padding:6px 10px;min-height:32px;cursor:pointer;margin-top:6px}
-#appstat{color:var(--mute);font-size:14px}
+#appstat{flex-basis:100%;text-align:right;color:var(--mute);font-size:13px;line-height:1.4;min-height:1.4em}
 .hero{background:radial-gradient(1200px 500px at 80% -10%,#1d3a55 0,transparent 70%),var(--bg)}
 .kpis{display:flex;flex-wrap:wrap;gap:10px 34px;margin:22px 0 18px}
 .kpi b{display:block;font:700 clamp(28px,3.6vw,40px)/1 "Barlow Condensed";color:var(--ink)}
@@ -66,7 +99,7 @@ canvas{display:block;width:100%;height:clamp(360px,52vh,560px)}
 .chip{font:500 14px Barlow;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px;padding:8px 12px;min-height:40px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
 .chip i{width:10px;height:10px;border-radius:50%;display:inline-block}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-.chip:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.chip:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
 .note{color:var(--mute);font-size:13px;margin-top:10px}
 .styles{display:grid;gap:4px;margin-top:20px}
 .srow{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.5em 5.5em;gap:12px;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:left;width:100%}
@@ -88,7 +121,8 @@ canvas{display:block;width:100%;height:clamp(360px,52vh,560px)}
 .tags span{font-size:13px;background:#0e1923;border:1px solid var(--line);border-radius:5px;padding:1px 7px;color:var(--mute)}
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:18px}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
-input,select{font:16px Barlow;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
+textarea{resize:vertical;line-height:1.4}
+input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
 .bar2{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 8px;color:var(--mute)}
 .btn{font:600 15px Barlow;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
 .btn:disabled{opacity:.4;cursor:default}
@@ -109,7 +143,15 @@ footer p{max-width:80ch}
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></span></div></nav>
+<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
+
+<section class="band" id="novos" style="background:#0b141c" aria-labelledby="novost" hidden><div class="wrap">
+  <div class="bar2" style="margin:0"><h2 id="novost">Novos na estante</h2><button class="btn" id="novosoff" type="button">Dispensar</button></div>
+  <p class="lead" id="novoslead"></p>
+  <div class="novosp" id="novosp"></div>
+  <button class="link" id="novosmore" type="button" hidden></button>
+  <p id="novosbar" hidden><span id="novosmsg" role="status"></span> <button class="link" id="novosundo" type="button">Desfazer</button></p>
+</div></section>
 
 <header class="band hero" id="mapa"><div class="wrap">
   <h1 id="headline">Carregando sua biblioteca…</h1>
@@ -164,6 +206,15 @@ footer p{max-width:80ch}
   <p class="appmsg" id="fixmsg" role="status"></p>
 </dialog>
 
+<dialog id="tem" aria-labelledby="temt">
+  <div class="bar2" style="margin:0 0 6px"><h3 id="temt">Já tenho?</h3><button class="btn" id="temend" type="button">Fechar</button></div>
+  <p class="lead" id="temlead" style="margin:0">Antes de comprar, selecione os jogos na loja da Steam (carrinho, lista de desejos ou busca), copie e cole aqui. Também valem links e nomes, um por linha.</p>
+  <form id="temform"><label>Jogos para conferir<textarea id="temq" rows="3" placeholder="Cole aqui com Ctrl+V"></textarea></label><button class="btn">Conferir</button></form>
+  <p class="appmsg" id="temmsg" role="status"></p>
+  <ul id="temlist"></ul>
+  <p class="note" id="temnote" hidden></p>
+</dialog>
+
 <section class="band" id="proximos"><div class="wrap">
   <h2>Mais sugestões</h2>
   <p class="lead" id="picklead">Jogos que você ainda não jogou, começando pelos marcados como “Quero jogar”. Respeita o estilo e os filtros escolhidos; “Não me interessa” tira o jogo daqui.</p>
@@ -180,7 +231,7 @@ footer p{max-width:80ch}
     <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option><option value="fixed">Corrigida por mim</option></select></label>
     <label>Nota mínima (Metacritic)<select id="fn"><option value="0">Qualquer</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option><option value="90">90+</option><option value="-1">Sem nota</option></select></label>
     <label>Situação<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei (qualquer status)</option></select></label>
-    <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="y">Mais recentes</option><option value="n">Nome</option></select></label>
+    <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="d">Adicionados recentemente</option><option value="y">Lançados recentemente</option><option value="n">Nome</option></select></label>
   </div>
   <div class="bar2"><span id="count"></span><button class="btn" id="reset" type="button">Limpar filtros</button></div>
   <div class="scroll"><table class="stack"><thead><tr><th>Jogo</th><th>Estilo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -196,10 +247,11 @@ footer p{max-width:80ch}
 </div></section>
 
 <footer class="band"><div class="wrap">
-  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada, e “Corrigir duração” resolve. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span>.</p>
+  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada, e “Corrigir duração” resolve. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span><span id="updsteam"></span>.</p>
 </div></footer>
 
 <script src="escolha.js"></script>
+<script src="compras.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -207,7 +259,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const PAL=['#ff6b4a','#f28c28','#ffd166','#c9e265','#66d17a','#2ec4b6','#4cc9f0','#66c0f4','#4895ef','#7b8cff','#b28dff','#e07be0','#ff7aa8','#d4a373','#a3b18a','#90e0ef','#ffb4a2','#e9c46a','#8ecae6','#cdb4db','#b8c0ff'];
 const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace('.',','):Math.round(h))+' h';
 const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
-const st={hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos'};
+const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos'};
 let S=[],G=[],pts=[];
 const E=window.estante={canPlay:false,play:null};
 const M=E.marks=new Map(); // id -> {status, onde, nota}
@@ -219,6 +271,7 @@ const pl=g=>Escolha.played(g,M);
 const open=g=>Escolha.candidate(g,M); // still to be played
 const skip=g=>stOf(g)==='ignorar';
 const F=E.times=new Map(); // id -> {nome, h, hp, hf} corrigidos
+const NOFILTER={style:-1,mech:'',q:'',hr:'',min:0,played:'',page:0};
 const kept=new Set(); // just changed here: stay on screen until the filters change
 const WHERE=['Fora da Steam','PS5','PS4','PS3 ou anterior','Xbox','Nintendo','Celular','Antes de ter Steam','Outro'];
 try{Object.assign(st,JSON.parse(localStorage.getItem('estante')||'{}'),{page:0})}catch(e){}
@@ -288,6 +341,8 @@ function draw(){
   c.globalAlpha=1;
 }
 const ro=new ResizeObserver(draw);ro.observe(cv);
+// the menu grows in narrow windows: nothing scrolled to, or reached with Tab, may end up behind it
+new ResizeObserver(()=>{document.documentElement.style.scrollPaddingTop=$('nav').offsetHeight+12+'px'}).observe($('nav'));
 function near(e){const r=cv.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;let b=null,bd=100;for(const p of pts){const d=(p[0]-mx)**2+(p[1]-my)**2;if(d<bd){bd=d;b=p}}return b}
 cv.addEventListener('mousemove',e=>{const p=near(e);if(!p){tip.style.display='none';return}const g=p[2];
   tip.innerHTML=`<b>${esc(g.n)}</b>${esc(S[g.s][1])}<br>Metacritic ${g.mc} · campanha ${fmtH(g.h)}${g.hf?' · 100% '+fmtH(g.hf):''}${g.p?'<br>Você jogou '+fmtH(g.p):''}${M.has(g.i)?'<br>'+esc(mine(g)):''}`;
@@ -307,19 +362,24 @@ function styles(){
 }
 
 const MODES=[['curtos','Curtos e excelentes (até 12 h)'],['medios','Uma boa campanha (12 a 40 h)'],['longos','Épicos para mergulhar (40 h+)'],['esquecidos','Bem avaliados na Steam, sem Metacritic']];
-function picks(){
+let onPicks=[]; // as sugestões na tela
+// same: a biblioteca mudou sozinha, então ficam as mesmas sugestões
+function picks(same){
   $('#pickmode').innerHTML=MODES.map(m=>`<button class="chip" data-m="${m[0]}" aria-pressed="${st.pick===m[0]}">${m[1]}</button>`).join('');
   let L=G.filter(g=>(kept.has(g.i)||open(g))&&pass(g));
-  if(st.pick==='curtos')L=L.filter(g=>g.mc&&g.h&&g.h<=12).sort((a,b)=>b.mc-a.mc||a.h-b.h);
+  if(same)L=onPicks.map(id=>G.find(g=>g.i===id)).filter(Boolean);
+  else if(st.pick==='curtos')L=L.filter(g=>g.mc&&g.h&&g.h<=12).sort((a,b)=>b.mc-a.mc||a.h-b.h);
   else if(st.pick==='medios')L=L.filter(g=>g.mc&&g.h>12&&g.h<=40).sort((a,b)=>b.mc-a.mc);
   else if(st.pick==='longos')L=L.filter(g=>g.mc&&g.h>40).sort((a,b)=>b.mc-a.mc);
   else L=L.filter(g=>!g.mc&&g.st>=90).sort((a,b)=>b.st-a.st||(a.h||99)-(b.h||99));
   const want=g=>stOf(g)==='quero'?0:1;
-  L=L.sort((a,b)=>want(a)-want(b)).slice(0,12);
+  if(!same)L=L.sort((a,b)=>want(a)-want(b)).slice(0,12);
+  onPicks=L.map(g=>g.i);
   $('#picks').innerHTML=L.length?L.map(g=>card(g)).join(''):'<p class="dim">Nenhum jogo não jogado combina com esses filtros.</p>';
 }
+const kindYear=g=>`<div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>`;
 function card(g,why){
-  return `<article class="card"><div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>
+  return `<article class="card">${kindYear(g)}
   <h3><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a></h3>
   <div class="meta">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span>Steam ${g.st}% positivas</span>`:''}${g.h?`<span>${fmtH(g.h)} de campanha</span>`:''}${g.hf?`<span>${fmtH(g.hf)} para 100%</span>`:''}</div>
   <div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${why?.length?`<ul class="why">${why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${playBtn(g)}${markBox(g)}</article>`;
@@ -352,18 +412,20 @@ function commit(id,now){
   const old=M.get(id);
   const put=x=>{if(x)M.set(id,x);else M.delete(id);E.refreshMarks()};
   put(now);
-  E.saveMark&&E.saveMark(id,now,()=>put(old));
+  E.saveMark&&E.saveMark(id,now,()=>{undo=null;put(old)});
 }
-E.refreshMarks=()=>{
-  if(!G.length)return;
-  const f=document.activeElement?.closest?.('[data-g]'),box=f&&'#'+f.closest('#picks,#rows,#hojep').id,q=f&&`${box} [data-g="${f.dataset.g}"][data-k="${f.dataset.k}"]`;
-  kpis();render();
+E.refreshMarks=()=>{if(G.length)sameFocus(()=>{kpis();render()})};
+// Redesenhar troca os botões da tela: o foco vai para o novo que faz o mesmo
+function sameFocus(redraw){
+  const f=document.activeElement,box=f&&!f.id&&f.closest('[id]');
+  const q=box&&`#${box.id} ${f.localName}`+[...f.attributes].filter(a=>/^(data-|href$)/.test(a.name)).map(a=>`[${a.name}="${CSS.escape(a.value)}"]`).join('');
+  redraw();
   if(q)document.querySelector(q)?.focus({preventScroll:true});
-};
+}
 const playBtn=g=>E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
 function list(){
   const val=g=>g.mc&&g.h?g.mc/Math.log2(g.h+2):-1;
-  const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,nota:(a,b)=>(M.get(b.i)?.nota??-1)-(M.get(a.i)?.nota??-1)||(b.mc||0)-(a.mc||0),y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
+  const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,d:(a,b)=>(b.d||0)-(a.d||0)||(b.mc||0)-(a.mc||0),nota:(a,b)=>(M.get(b.i)?.nota??-1)-(M.get(a.i)?.nota??-1)||(b.mc||0)-(a.mc||0),y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
   const L=G.filter(g=>pass(g)).sort(S2[st.sort]||S2.mc);
   const pages=Math.max(1,Math.ceil(L.length/PER));st.page=Math.min(st.page,pages-1);
   $('#count').textContent=`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo':'jogos'}`;
@@ -372,7 +434,7 @@ function list(){
   $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(g=>`<tr><td><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a>${g.y?' <span class="dim">'+g.y+'</span>':''}<div class="tags" style="margin-top:4px">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBox(g)}</td><td><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</td><td class="n">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—'}</td><td class="n">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n">${g.hf?fmtH(g.hf):'—'}</td><td class="n">${g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):'<span class="dim">nunca</span>'}</td></tr>`).join('');
 }
 
-function render(){save();legend();draw();hojeDraw();picks();list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.style}
+function render(same){save();legend();draw();novosDraw();hojeDraw();picks(same);list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.style}
 // Durações corrigidas: valem no lugar da automática, que continua guardada em g.auto
 function applyTimes(){
   for(const g of G){
@@ -449,6 +511,130 @@ $('#fixnone').onclick=()=>fixSave({nome:null,h:null,hp:null,hf:null});
 $('#fixauto').onclick=()=>fixSave(null);
 $('#fixend').onclick=()=>$('#fix').close();
 $('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(comp){comp=null;hojePick();hojeDraw();$('#compgo').focus({preventScroll:true});return}if(g)document.querySelector(`[data-f="${g.i}"]`)?.focus({preventScroll:true})});
+
+// Capas que a Steam já guardou neste PC. O lugar da imagem fica reservado, com as iniciais, até ela chegar.
+const covers=new Map(); // id -> endereço da imagem
+const coverBox=(id,name,style)=>`<span class="capa"${id?` data-capa="${id}"`:''} aria-hidden="true" style="--c:${PAL[style]||'#66c0f4'}">${esc((name.match(/[\p{L}\p{N}]+/gu)||[]).slice(0,2).map(w=>w[0].toUpperCase()).join(''))}</span>`;
+async function coversIn(box){
+  for(const el of box.querySelectorAll('[data-capa]')){
+    const id=+el.dataset.capa;
+    if(!covers.has(id)){const src=await E.cover?.(id).catch(()=>'');if(src)covers.set(id,src)}
+    if(!covers.has(id)||!el.isConnected)continue;
+    const im=new Image();im.alt='';
+    im.onload=()=>{if(im.naturalWidth>im.naturalHeight)im.className='wide';el.replaceChildren(im)};
+    im.src=covers.get(id);
+  }
+}
+const storeLink=(id,name)=>`<a href="https://store.steampowered.com/app/${id}" target="_blank" rel="noopener">${esc(name)}</a>`;
+
+// Novos na estante: os que chegaram à biblioteca e ainda não têm status
+const QUICK=[['quero','Quero jogar'],['jogando','Jogando'],['joguei','Já joguei'],['ignorar','Não me interessa']],NEWMAX=12;
+let undo=null; // {msg, back, at}: o que a faixa acabou de fazer, como desfazer e onde o foco volta
+let onNew=''; // o que está desenhado: sem mudança, as capas não piscam
+function novosDraw(){
+  const L=Compras.arrived(G,M,st.novosAte),n=L.length;
+  $('#novos').hidden=!n&&!undo;
+  $('#novosnav').hidden=!n;$('#novosnav span').textContent=n;
+  $('#novoslead').textContent=n===1?'1 jogo chegou à biblioteca, seu ou da família. Diga em um clique o que fazer com ele, que continua na lista completa.':n?`${n.toLocaleString('pt-BR')} jogos chegaram à biblioteca, seus ou da família. Diga em um clique o que fazer com cada um; todos continuam na lista completa.`:'';
+  $('#novosoff').textContent=n?'Dispensar':'Fechar';
+  $('#novosbar').hidden=!undo;$('#novosmsg').textContent=undo?undo.msg:'';
+  $('#novosmore').hidden=n<=NEWMAX;$('#novosmore').textContent=`Ver ${n===NEWMAX+1?'o outro':'os outros '+(n-NEWMAX)} na lista`;
+  const html=L.slice(0,NEWMAX).map(g=>`<article class="novo">${coverBox(g.i,g.n,g.s)}<div>${kindYear(g)}<h3>${storeLink(g.i,g.n)}</h3>
+    <div class="meta">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span>Steam ${g.st}% positivas</span>`:''}${g.h?`<span>${fmtH(g.h)} de campanha</span>`:g.mp?'<span>só multiplayer</span>':''}</div>
+    ${playBtn(g)}<div class="quick" role="group" aria-label="Status de ${esc(g.n)}">${QUICK.map(([k,t])=>`<button type="button" data-novo="${g.i}" data-como="${k}">${t}</button>`).join('')}</div></div></article>`).join('');
+  if(html===onNew)return;
+  onNew=html;$('#novosp').innerHTML=html;coversIn($('#novosp'));
+}
+$('#novosp').onclick=e=>{
+  const b=e.target.closest('[data-novo]');if(!b)return;
+  const g=G.find(x=>x.i===+b.dataset.novo),k=b.dataset.como;
+  undo={msg:`${g.n}: ${SNAME[k]}.`,back:()=>commit(g.i,null),at:`[data-novo="${g.i}"][data-como="${k}"]`};
+  change(g.i,'status',k);
+  $('#novosundo').focus({preventScroll:true});
+};
+$('#novosoff').onclick=()=>{
+  const L=Compras.arrived(G,M,st.novosAte),was=st.novosAte;
+  undo=L.length?{msg:`${L.length===1?'1 jogo dispensado':L.length+' jogos dispensados'}.`,back:()=>{st.novosAte=was;render()},at:'#novosoff'}:null;
+  if(L.length)st.novosAte=Math.max(...L.map(g=>g.d));
+  save();novosDraw();
+};
+$('#novosundo').onclick=()=>{const u=undo;undo=null;u.back();$(u.at)?.focus({preventScroll:true})};
+$('#novosmore').onclick=()=>{kept.clear();Object.assign(st,NOFILTER,{sort:'d'});sync();render();$('#lista').scrollIntoView({behavior:'smooth'})};
+
+// Já tenho?: confere na biblioteca o que foi copiado da loja
+const ASKMAX=100;
+let asking=0,answers=[];
+const pasted=new Map(); // nome na caixa -> o que veio colado, com o número do jogo
+const KIND={dlc:'uma DLC',music:'uma trilha sonora',demo:'uma demonstração',tool:'uma ferramenta',application:'um programa',video:'um vídeo'};
+function verdict(x){
+  const L=(x.jogos||[]).map(id=>G.find(g=>g.i===id)).filter(Boolean),g=L[0],names=L.map(g=>g.n).join(', ');
+  if(x.r==='tem'){
+    const more=g&&[mine(g),g.h&&`campanha de ${fmtH(g.h)}`,g.p>0?`você jogou ${fmtH(g.p)}`:!pl(g)&&'você nunca jogou'];
+    return{as:'sim',g,say:'✓ Já está na biblioteca',why:['sua ou da família',...more||[]].filter(Boolean).join(' · ')};
+  }
+  if(x.r==='edicao')return{as:'talvez',g,say:'≈ Você tem outra edição',why:names};
+  if(x.r==='nao')return{as:'nao',say:'Não encontrei'};
+  const why={parecido:`Há um nome parecido na biblioteca: ${names}.`,licenca:'A Steam deste PC conhece uma licença dele, mas o jogo ainda não apareceu na biblioteca.',pacote:'É um pacote. Abra-o na loja e copie os jogos dele.',outro:`É ${KIND[x.tipo]||'outro tipo de produto'}, e o app só acompanha jogos.`};
+  return{as:'talvez',g:x.r==='parecido'?g:null,say:'? Não sei',why:why[x.r]};
+}
+const dur=(t,no)=>t?[t.main&&`campanha de ${fmtH(t.main)}`,t.full&&`${fmtH(t.full)} para 100%`].filter(Boolean).join(', ')||no:no;
+async function ask(items){
+  const n=++asking,list=items.slice(0,ASKMAX);
+  answers=[];$('#temlist').innerHTML='';$('#temnote').hidden=true;$('#temlead').hidden=list.length>0;
+  if(!list.length){$('#temmsg').textContent='Não reconheci nenhum jogo. Copie os jogos na página da loja ou escreva os nomes, um por linha.';return}
+  $('#temmsg').textContent='Conferindo…';
+  try{
+    const single=list.filter(x=>!x.pacote),got=single.length?await E.checkOwned(single.map(x=>({id:x.id||null,nome:x.nome}))):[];
+    if(n!==asking)return;
+    const order={sim:0,talvez:1,nao:2};
+    answers=list.map(x=>x.pacote?{...x,r:'pacote'}:{...x,...got.shift()}).map(x=>({...x,...verdict(x)})).sort((a,b)=>order[a.as]-order[b.as]);
+  }catch(e){if(n===asking)$('#temmsg').textContent='Não consegui conferir: '+e;return}
+  const count=k=>answers.filter(x=>x.as===k).length,[yes,maybe,no]=['sim','talvez','nao'].map(count);
+  $('#temmsg').textContent=[yes&&(yes===1?'1 já está na biblioteca':yes+' já estão na biblioteca'),maybe&&(maybe===1?'1 em dúvida':maybe+' em dúvida'),no&&(no===1?'1 não encontrado':no+' não encontrados')].filter(Boolean).join(' · ')+(items.length>ASKMAX?`. Conferi só os ${ASKMAX} primeiros.`:'');
+  $('#temlist').innerHTML=answers.map((x,i)=>{const name=x.as==='sim'&&x.g?x.g.n:x.nome,id=x.id||x.as==='sim'&&x.g?.i;return `<li class="ans ${x.as}">${coverBox(x.g?.i,name,x.g?.s)}<div><b>${id?storeLink(id,name):esc(name)}</b><p><span class="r">${x.say}</span>${x.why?' · '+esc(x.why):''}</p>${x.as==='nao'?`<p><button class="link" type="button" data-dur="${i}" aria-label="Ver a duração de ${esc(name)}">Ver duração</button></p>`:''}</div></li>`}).join('');
+  $('#temlist').scrollTop=0;coversIn($('#temlist'));
+  if(no||answers.some(x=>x.r==='licenca')){
+    $('#temnote').hidden=false;
+    $('#temnote').textContent=(E.steamTs?`Os dados da Steam neste PC são de ${Compras.when(E.steamTs,new Date())}. Comprou algum depois disso?`:'Comprou algum há pouco?')+' Feche a Steam por completo (menu Steam, Sair), abra-a de novo e atualize a biblioteca.';
+  }
+}
+const askBox=()=>ask(Compras.fromText($('#temq').value,pasted));
+function askOpen(){if(!$('#tem').open)$('#tem').showModal();$('#temq').focus();$('#temq').select()}
+$('#temgo').onclick=()=>{askOpen();if($('#temq').value.trim())askBox()}; // the last list, checked again
+$('#temend').onclick=()=>$('#tem').close();
+$('#temform').onsubmit=e=>{e.preventDefault();askBox()};
+document.addEventListener('paste',e=>{
+  const box=$('#temq'),here=e.target===box;
+  if(!here&&(e.target.closest?.('input,select,textarea')||document.querySelector('dialog[open]:not(#tem)')))return;
+  const data=e.clipboardData,text=data.getData('text/plain');
+  const page=new DOMParser().parseFromString(data.getData('text/html'),'text/html');
+  const items=Compras.fromLinks([...page.querySelectorAll('a[href]')].map(a=>({href:a.getAttribute('href'),text:a.textContent})));
+  if(!items.length&&!text.trim()){
+    if(![...data.items].some(x=>x.type.startsWith('image/')))return;
+    askOpen();asking++;$('#temlist').innerHTML='';$('#temnote').hidden=true;
+    $('#temmsg').textContent='Isso é uma imagem, e o app só lê texto e links. Na loja, selecione os jogos com o mouse e copie com Ctrl+C.';
+    return;
+  }
+  if(here&&!items.length){setTimeout(askBox);return} // plain text goes into the box by itself
+  e.preventDefault();
+  for(const x of items)pasted.set(x.nome,x);
+  const lines=items.length?items.map(x=>x.nome).join('\n'):text.trim();
+  if(here){
+    const [a,b]=[box.selectionStart,box.selectionEnd],v=box.value;
+    box.setRangeText((a&&v[a-1]!=='\n'?'\n':'')+lines+(b<v.length&&v[b]!=='\n'?'\n':''),a,b,'end');
+  }else{box.value=lines;askOpen()}
+  askBox();
+});
+$('#temlist').onclick=async e=>{
+  const b=e.target.closest('[data-dur]');if(!b)return;
+  // one search at a time, to go easy on HowLongToBeat
+  const all=[...document.querySelectorAll('[data-dur]')],p=b.parentNode;
+  for(const x of all)x.disabled=true;
+  p.textContent='Procurando no HowLongToBeat…';
+  try{const t=await E.timeOf(answers[+b.dataset.dur].nome);p.textContent=t?`HowLongToBeat: ${dur(t,'sem tempo de campanha')} (“${t.hltb_name}”)`:'Não achei no HowLongToBeat.'}
+  catch(x){p.textContent='Não deu certo: '+x}
+  for(const x of all)x.disabled=false;
+};
 
 // O que jogo hoje?
 const TIMES=[[4,'Uma noite (até 4 h)','cabe numa noite'],[12,'Um fim de semana (até 12 h)','cabe num fim de semana'],[30,'Algumas semanas (até 30 h)','cabe em algumas semanas'],[null,'Sem limite','']];
@@ -528,19 +714,22 @@ const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>{kep
 bind('#q','q');bind('#fs','style',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
 $('#prev').onclick=()=>{st.page--;list();$('#lista').scrollIntoView()};
 $('#next').onclick=()=>{st.page++;list();$('#lista').scrollIntoView()};
-$('#reset').onclick=()=>{kept.clear();Object.assign(st,{style:-1,mech:'',q:'',hr:'',min:0,played:'',page:0});sync();render()};
+$('#reset').onclick=()=>{kept.clear();Object.assign(st,NOFILTER);sync();render()};
 $('#fp').insertAdjacentHTML('beforeend',STATUS.map(([k,n])=>`<option value="s:${k}">${n}</option>`).join(''));
 function sync(){$('#q').value=st.q;$('#fs').value=st.style;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fo').value=st.sort}
 
-function load(d){
+// calm: a biblioteca mudou sozinha, e quem está olhando a tela não perde as sugestões nem o foco
+function load(d,calm){
+  calm=calm&&G.length>0;
   S=d.styles;G=d.games;applyTimes();
   $('#upd').textContent=d.updated||'';
   $('#fs').innerHTML='<option value="-1">Todos</option>'+S.map((s,i)=>`<option value="${i}">${esc(s[1])}</option>`).join('');
   const cnt={};for(const g of G)for(const t of g.m.concat(g.w))cnt[t]=(cnt[t]||0)+1;
   $('#fm').innerHTML='<option value="">Qualquer</option>'+Object.keys(cnt).filter(t=>cnt[t]>=5).sort((a,b)=>a.localeCompare(b,'pt')).map(t=>`<option>${esc(t)}</option>`).join('');
   $('#hojes').innerHTML=$('#fs').innerHTML.replace('Todos','Qualquer');
-  seen.clear();hojePick();
-  sync();kpis();styles();render();
+  if(calm)today.picks=today.picks.map(x=>({...x,g:G.find(g=>g.i===x.g.i)})).filter(x=>x.g);
+  else{seen.clear();hojePick()}
+  sameFocus(()=>{sync();kpis();styles();render(calm)});
 }
 E.load=load;E.render=render;
 
@@ -551,13 +740,22 @@ E.load=load;E.render=render;
 const T=window.__TAURI__,E=window.estante,$=q=>document.querySelector(q),bar=$('#appbar');
 const invoke=T.core.invoke;
 const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;if(tag==='button')x.type='button';bar.appendChild(x);return x};
-const up=el('button','appbtn','Atualizar biblioteca'),news=el('button','appbtn alt','');news.hidden=true;
-const msg=el('span','','');msg.id='appstat';msg.setAttribute('role','status');
-const stat=t=>{msg.textContent=t},say=t=>{$('#datamsg').textContent=t};
+const up=el('button','appbtn alt','Atualizar biblioteca'),news=el('button','appbtn alt','');news.hidden=true;
+const stat=t=>{$('#appstat').textContent=t},say=t=>{$('#datamsg').textContent=t};
 const day=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
 let shown='';
 // redraws only when something changed, so a refresh in the background never interrupts what is being done
-const show=d=>{const key=JSON.stringify([d.styles,d.games]);if(key!==shown){shown=key;d.updated=day(d);E.load(d)}else $('#upd').textContent=day(d)};
+const show=(d,calm)=>{
+  const key=JSON.stringify([d.styles,d.games]);
+  if(key!==shown){shown=key;d.updated=day(d);E.load(d,calm)}else $('#upd').textContent=day(d);
+};
+// De quando são os dados da Steam. Refeito de tempos em tempos: com o app aberto, "hoje" vira "ontem"
+let told; // o que a linha de status diz depois de atualizar
+function steamDate(done){
+  const from=E.steamTs?', com dados da Steam de '+Compras.when(E.steamTs,new Date()):'';
+  $('#updsteam').textContent=from;
+  if(done||$('#appstat').textContent===told){told='Biblioteca atualizada'+from;if($('#appstat').textContent!==told)stat(told)}
+}
 const n=(q,one,many)=>`${q} ${q===1?one:many}`;
 
 E.canPlay=true;
@@ -568,6 +766,9 @@ E.saveMark=async(id,mark,undo)=>{
 };
 E.saveTime=(id,time)=>invoke('set_time',{id,time});
 E.searchTimes=name=>invoke('search_times',{name});
+E.timeOf=name=>invoke('time_of',{name});
+E.checkOwned=itens=>invoke('check_owned',{itens});
+E.cover=async id=>{const b=await invoke('cover',{id});return b.byteLength?URL.createObjectURL(new Blob([b])):''};
 async function marks(){
   const m=await invoke('get_marks');
   const t=await invoke('get_times');
@@ -575,16 +776,44 @@ async function marks(){
   E.times.clear();for(const [id,x] of Object.entries(t))E.times.set(+id,x);
 }
 
-T.event.listen('progresso',ev=>{const p=ev.payload;stat(p.total?`${p.etapa}: ${p.feito} de ${p.total}`:p.etapa+'…')});
-let running=false;
-async function refresh(){
+// Quem está usando o app não é interrompido: nem com uma janela aberta, nem logo depois de um clique ou tecla
+const IDLE=10000,LOOK=15000;
+let touched=0;
+for(const t of ['pointerdown','keydown','wheel'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
+const inWindow=()=>!!document.querySelector('dialog[open]'),inUse=()=>inWindow()||Date.now()-touched<IDLE;
+let waiting=null; // a biblioteca mais nova que ainda não apareceu
+async function bring(d,calm){
+  waiting=d;E.steamTs=d.steam_ts;
+  if(shown)while(calm?inUse():inWindow())await new Promise(r=>setTimeout(r,500));
+  if(waiting===d){waiting=null;try{show(d,calm)}catch(e){stat('Não consegui mostrar a biblioteca: '+e)}}
+}
+
+// A biblioteca se atualiza ao abrir, pelo botão e, com o app aberto, sozinha quando a Steam grava algo novo
+const watch=Compras.watcher();
+let running=false,by='',searching=false;
+T.event.listen('progresso',ev=>{const p=ev.payload;searching=p.total>0;if(searching)stat(`${p.etapa}: ${p.feito} de ${p.total}`);else if(by!=='sozinha')stat(p.etapa+'…')});
+T.event.listen('biblioteca',()=>invoke('load_games').then(d=>d&&bring(d,by!=='botao'),console.warn));
+async function refresh(how){
   if(running)return;
-  running=up.disabled=news.disabled=true;
-  try{show(await invoke('refresh'));stat('Biblioteca atualizada')}
-  catch(e){stat('A atualização parou: '+e)}
+  running=up.disabled=news.disabled=true;by=how;searching=false;
+  try{
+    // the stamp comes first: what Steam writes during the reading asks for another one
+    watch.read(await invoke('steam_stamp').catch(()=>null));
+    const d=await invoke('refresh',{alone:how==='sozinha'});
+    bring(d,how!=='botao');
+    steamDate(true);
+  }
+  // alone and before the search, it is most likely Steam still writing: its next change asks for another reading
+  catch(e){if(how!=='sozinha'||searching)stat('A atualização parou: '+e);else console.warn(e)}
   running=up.disabled=news.disabled=false;
 }
-up.onclick=refresh;
+up.onclick=()=>refresh('botao');
+async function look(){
+  steamDate();
+  if(running||inUse())return;
+  const stamp=await invoke('steam_stamp').catch(()=>null);
+  if(stamp&&watch.look(stamp))refresh('sozinha');
+}
 
 async function lookForUpdate(){
   // offline or GitHub down: no need to bother anyone
@@ -592,8 +821,8 @@ async function lookForUpdate(){
   if(v){news.textContent='Instalar a versão '+v;news.hidden=false}
 }
 news.onclick=async()=>{
-  up.disabled=news.disabled=true;
-  try{await invoke('install_update')}catch(e){stat('Não consegui instalar a versão nova: '+e);up.disabled=news.disabled=false}
+  running=up.disabled=news.disabled=true;
+  try{await invoke('install_update')}catch(e){stat('Não consegui instalar a versão nova: '+e);running=up.disabled=news.disabled=false}
 };
 
 const bkp=dir=>{$('#bkp').textContent=dir?'Cópia automática em '+dir:'Nenhuma cópia automática por enquanto.';$('#bkset').textContent=dir?'Trocar a pasta':'Escolher pasta da cópia';$('#bkoff').hidden=!dir};
@@ -614,13 +843,14 @@ act('#imp',async()=>{
   let lost='';
   try{await marks()}catch(e){lost='Não consegui ler seus status, e nada será gravado por cima: '+e}
   const d=await invoke('load_games').catch(()=>null);
-  if(d)show(d);
+  if(d){bring(d);steamDate()}
   else{
     $('#headline').textContent='Lendo sua biblioteca pela primeira vez…';
     $('#mapnote').textContent='A busca de durações consulta um jogo por vez e pode levar mais de uma hora numa biblioteca grande. Pode deixar o app aberto.';
   }
-  await refresh();
+  await refresh('abrir');
   if(lost)stat(lost);
+  setInterval(look,LOOK);
 })();
 }
 </script>

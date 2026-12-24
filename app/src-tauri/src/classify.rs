@@ -102,9 +102,13 @@ pub struct Row {
     hn: Option<String>,
     mp: u8,
     p: f64,
+    /// when it came into the library (Unix time); none for what was there from the start
+    #[serde(skip_serializing_if = "Option::is_none")]
+    d: Option<u64>,
 }
 
-pub fn row(g: &Game, h: Option<&Entry>) -> Row {
+/// `since`: when the game came into the library; zero for what was there from the start.
+pub fn row(g: &Game, h: Option<&Entry>, since: Option<u64>) -> Row {
     let h = h.filter(|e| e.sim.unwrap_or(1.0) >= MIN_SIM);
     let has = |t: &str, n: usize| g.tags.iter().take(n).any(|x| x == t);
     let mp_only = has("Massively Multiplayer", 8) || (has("Multiplayer", 4) && !g.tags.iter().any(|x| x == "Singleplayer"));
@@ -123,6 +127,7 @@ pub fn row(g: &Game, h: Option<&Entry>) -> Row {
         hn: h.and_then(|e| e.hltb_name.clone()),
         mp: mp_only as u8,
         p: (g.played_min as f64 / 6.0).round() / 10.0,
+        d: since.filter(|t| *t > 0),
     }
 }
 
@@ -141,5 +146,14 @@ mod tests {
         assert_eq!(STYLES[style_for(&t(&["Indie", "Casual"]))].0, "casual");
         assert_eq!(STYLES[style_for(&t(&["Nothing", "Known"]))].0, "casual");
         assert_eq!(STYLES[style_for(&t(&["Story Rich", "Visual Novel"]))].0, "story");
+    }
+
+    #[test]
+    fn row_tells_when_a_new_game_arrived() {
+        let g = Game { id: 1, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let d = |since| serde_json::to_value(row(&g, None, since)).unwrap().get("d").cloned();
+        assert_eq!(d(Some(500)), Some(500.into()));
+        assert_eq!(d(Some(0)), None); // there from the start
+        assert_eq!(d(None), None);
     }
 }

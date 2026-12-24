@@ -4,6 +4,7 @@
 
 use regex::Regex;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
 /// A value from Steam's KeyValues format (binary or text).
@@ -113,28 +114,39 @@ impl<'a> Reader<'a> {
     }
 }
 
+const APPINFO: &str = "appcache/appinfo.vdf";
+const LICENSES: &str = "appcache/packageinfo.vdf";
+/// One folder for each app that the library has shown, with its pictures.
+const SHOWN: &str = "appcache/librarycache";
+
+/// The files of the v42 cache; none in older clients.
+fn shards(steam: &Path) -> Result<Vec<PathBuf>, String> {
+    let dir = steam.join("appcache/appinfo");
+    if !dir.is_dir() {
+        return Ok(Vec::new());
+    }
+    let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
+        .map_err(|e| format!("não consegui ler {}: {e}", dir.display()))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("appinfo_") && n.ends_with(".vdf")))
+        .collect();
+    files.sort();
+    Ok(files)
+}
+
 /// The apps the client knows about: app id -> its "appinfo" section (common, extended, ...).
 /// Clients since December 2026 split the cache into appcache/appinfo/appinfo_00..ff.vdf (v42);
 /// older ones keep a single appcache/appinfo.vdf (v28/v29).
 pub fn read_appinfo(steam: &Path) -> Result<HashMap<u32, Kv>, String> {
-    let single = steam.join("appcache/appinfo.vdf");
-    let dir = steam.join("appcache/appinfo");
-    if dir.is_dir() {
-        let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
-            .map_err(|e| format!("não consegui ler {}: {e}", dir.display()))?
-            .filter_map(|e| e.ok().map(|e| e.path()))
-            .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("appinfo_") && n.ends_with(".vdf")))
-            .collect();
-        files.sort();
-        if !files.is_empty() {
-            let mut all = HashMap::new();
-            for f in files {
-                all.extend(parse_appinfo_shard(&f)?);
-            }
-            return Ok(all);
-        }
+    let files = shards(steam)?;
+    if files.is_empty() {
+        return parse_appinfo(&steam.join(APPINFO));
     }
-    parse_appinfo(&single)
+    let mut all = HashMap::new();
+    for f in files {
+        all.extend(parse_appinfo_shard(&f)?);
+    }
+    Ok(all)
 }
 
 /// One shard of the v42 cache: a header, a table of entries (app id, offset, size, length of the
@@ -389,16 +401,23 @@ pub struct Game {
     pub played_min: i64,
 }
 
+fn licensed_apps(steam: &Path) -> Result<HashSet<u32>, String> {
+    parse_package_apps(&steam.join(LICENSES))
+}
+
+fn shown_apps(steam: &Path) -> Result<HashSet<u32>, String> {
+    Ok(std::fs::read_dir(steam.join(SHOWN))
+        .map_err(|e| format!("não consegui ler a pasta librarycache: {e}"))?
+        .filter_map(|e| e.ok()?.file_name().into_string().ok()?.parse().ok())
+        .collect())
+}
+
 /// Every game in the library: licenses known to this client (own and Steam Family) that the
 /// library has shown, without demos, test servers and soundtracks.
 pub fn read_library(steam: &Path, tag_names: &HashMap<i64, String>) -> Result<Vec<Game>, String> {
     let account = account_id(steam)?;
     let apps = read_appinfo(steam)?;
-    let licensed = parse_package_apps(&steam.join("appcache/packageinfo.vdf"))?;
-    let libcache: HashSet<u32> = std::fs::read_dir(steam.join("appcache/librarycache"))
-        .map_err(|e| format!("não consegui ler a pasta librarycache: {e}"))?
-        .filter_map(|e| e.ok()?.file_name().into_string().ok()?.parse().ok())
-        .collect();
+    let (licensed, shown) = (licensed_apps(steam)?, shown_apps(steam)?);
     let pt = playtimes(steam, &account);
     let bad = Regex::new(
         r"(?i)(public test|test server|experimental server|dedicated server|technical test|\bbeta\b|playtest|test environment|\bPTS\b|\bsdk\b|soundtrack|benchmark)",
@@ -408,7 +427,7 @@ pub fn read_library(steam: &Path, tag_names: &HashMap<i64, String>) -> Result<Ve
     for (id, info) in &apps {
         let Some(c) = info.get("common") else { continue };
         let ty = c.get("type").and_then(|v| v.str()).unwrap_or_default();
-        if !ty.eq_ignore_ascii_case("game") || !licensed.contains(id) || !libcache.contains(id) {
+        if !ty.eq_ignore_ascii_case("game") || !licensed.contains(id) || !shown.contains(id) {
             continue;
         }
         let name = c
@@ -445,6 +464,69 @@ pub fn read_library(steam: &Path, tag_names: &HashMap<i64, String>) -> Result<Ve
     Ok(games)
 }
 
+/// What the client knows about an app that is not in the library list.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Outside {
+    /// "game", "dlc", "music"...; empty when Steam's files don't have the app.
+    pub kind: String,
+    pub licensed: bool,
+    /// The library has shown it at least once.
+    pub shown: bool,
+}
+
+/// Looks up apps that `read_library` left out, to say why.
+pub fn outside(steam: &Path, ids: &HashSet<u32>) -> Result<HashMap<u32, Outside>, String> {
+    let (apps, licensed, shown) = (read_appinfo(steam)?, licensed_apps(steam)?, shown_apps(steam)?);
+    let kind = |id: &u32| apps.get(id)?.get("common")?.get("type")?.str();
+    let known = |id: &u32| Outside {
+        kind: kind(id).unwrap_or_default().to_lowercase(),
+        licensed: licensed.contains(id),
+        shown: shown.contains(id),
+    };
+    Ok(ids.iter().map(|id| (*id, known(id))).collect())
+}
+
+/// When Steam last wrote the list of licenses: a game bought later is not in it. Unix time.
+pub fn licenses_time(steam: &Path) -> Option<u64> {
+    let t = std::fs::metadata(steam.join(LICENSES)).ok()?.modified().ok()?;
+    t.duration_since(std::time::UNIX_EPOCH).ok().map(|d| d.as_secs())
+}
+
+/// Changes whenever Steam rewrites the files that decide which games are in the library. Only
+/// looks at their dates and sizes, so it is cheap enough to ask now and then.
+pub fn stamp(steam: &Path) -> String {
+    let mut files = vec![steam.join(LICENSES), steam.join(SHOWN), steam.join(APPINFO)];
+    files.extend(shards(steam).unwrap_or_default());
+    let mut h = DefaultHasher::new();
+    for f in files {
+        let m = std::fs::metadata(&f).ok();
+        (f, m.as_ref().and_then(|m| m.modified().ok()), m.map(|m| m.len())).hash(&mut h);
+    }
+    format!("{:016x}", h.finish())
+}
+
+/// The picture that Steam keeps of a game: the portrait cover or, without one, the wide one.
+/// It is in the game's own folder, or one level down in a folder named after a hash.
+pub fn cover(steam: &Path, id: u32) -> Option<PathBuf> {
+    let list = |d: &Path| -> Vec<PathBuf> {
+        let mut v: Vec<_> = std::fs::read_dir(d).into_iter().flatten().filter_map(|e| Some(e.ok()?.path())).collect();
+        v.sort();
+        v
+    };
+    let mut files = list(&steam.join(SHOWN).join(id.to_string()));
+    let inner: Vec<_> = files.iter().filter(|p| p.is_dir()).flat_map(|p| list(p)).collect();
+    files.extend(inner);
+    ["library_600x900", "library_capsule", "header"].iter().find_map(|kind| {
+        files
+            .iter()
+            .find(|p| {
+                let name = p.file_name().and_then(|n| n.to_str()).unwrap_or_default();
+                name.starts_with(kind) && (name.ends_with(".jpg") || name.ends_with(".png"))
+            })
+            .cloned()
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -463,31 +545,34 @@ mod tests {
         assert_eq!(ymd(1_767_225_599), (2025, 12, 31));
     }
 
-    /// A made-up v42 shard with two games. The first entry is longer than the usual 80 bytes,
-    /// as some real ones are.
-    fn shard() -> Vec<u8> {
-        let keys = ["appinfo", "common", "name", "metacritic_score"];
-        let blob = |name: &str, score: u32| {
+    struct App(u32, &'static str, &'static str, u32);
+
+    /// A made-up v42 shard. Each app has an id, a name, a type and a Metacritic score. The first
+    /// entry is longer than the usual 80 bytes, as some real ones are.
+    fn shard(apps: &[App]) -> Vec<u8> {
+        let keys = ["appinfo", "common", "name", "type", "metacritic_score"];
+        let blob = |App(_, name, kind, score): &App| {
             let mut b = vec![0u8; 20]; // hash
             for k in [0u32, 1] {
                 b.push(0);
                 b.extend(k.to_le_bytes());
             }
-            b.push(1);
-            b.extend(2u32.to_le_bytes());
-            b.extend(name.as_bytes());
-            b.push(0);
+            for (k, text) in [(2u32, name), (3, kind)] {
+                b.push(1);
+                b.extend(k.to_le_bytes());
+                b.extend(text.bytes().chain([0]));
+            }
             b.push(2);
-            b.extend(3u32.to_le_bytes());
+            b.extend(4u32.to_le_bytes());
             b.extend(score.to_le_bytes());
             b.extend([8, 8, 8]);
             b
         };
-        let blobs = [blob("Jogo Um", 91), blob("Jogo Dois", 72)];
+        let blobs: Vec<_> = apps.iter().map(blob).collect();
         let (mut table, mut off) = (Vec::new(), 0u32);
-        for (i, (id, rest)) in [(100u32, 66u32), (200, 64)].into_iter().enumerate() {
-            let size = blobs[i].len() as u32;
-            for v in [id, off, size, rest] {
+        for (i, app) in apps.iter().enumerate() {
+            let (size, rest) = (blobs[i].len() as u32, if i == 0 { 66 } else { 64 });
+            for v in [app.0, off, size, rest] {
                 table.extend(v.to_le_bytes());
             }
             table.extend(vec![0u8; rest as usize]);
@@ -495,7 +580,7 @@ mod tests {
         }
         let strings: Vec<u8> = keys.iter().flat_map(|k| k.bytes().chain([0])).collect();
         let mut out = Vec::new();
-        for v in [0x0756_442A, 1, 0, 0x100, 2, table.len() as u32, keys.len() as u32, strings.len() as u32] {
+        for v in [0x0756_442A, 1, 0, 0x100, apps.len() as u32, table.len() as u32, keys.len() as u32, strings.len() as u32] {
             out.extend(v.to_le_bytes());
         }
         out.extend([0u8; 12]);
@@ -505,21 +590,124 @@ mod tests {
         out
     }
 
+    /// A made-up packageinfo.vdf (v28) with one package that grants these apps.
+    fn package(ids: &[u32]) -> Vec<u8> {
+        let mut out = Vec::new();
+        for v in [0x0656_5528u32, 1, 7] {
+            out.extend(v.to_le_bytes()); // format, universe, package id
+        }
+        out.extend([0u8; 20 + 4 + 8]);
+        out.extend(b"\x007\0\x00appids\0");
+        for (n, id) in ids.iter().enumerate() {
+            out.extend(format!("\x02{n}\0").bytes().chain(id.to_le_bytes()));
+        }
+        out.extend([8, 8, 8]);
+        out.extend(u32::MAX.to_le_bytes());
+        out
+    }
+
+    /// A Steam folder of its own for each test, removed at the end.
+    struct Fake(PathBuf);
+    impl Fake {
+        fn new(name: &str, apps: &[App], licensed: &[u32], shown: &[u32]) -> Self {
+            let f = Fake(std::env::temp_dir().join(format!("estante-steam-{name}-{}", std::process::id())));
+            let _ = std::fs::remove_dir_all(&f.0);
+            f.put("appcache/appinfo/appinfo_00.vdf", &shard(apps));
+            f.put("appcache/packageinfo.vdf", &package(licensed));
+            for id in shown {
+                f.put(&format!("appcache/librarycache/{id}/logo.png"), b"x");
+            }
+            f
+        }
+        fn put(&self, path: &str, bytes: &[u8]) {
+            let p = self.0.join(path);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, bytes).unwrap();
+        }
+    }
+    impl Drop for Fake {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn reads_v42_shards() {
-        let steam = std::env::temp_dir().join(format!("estante-v42-{}", std::process::id()));
-        let dir = steam.join("appcache/appinfo");
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("appinfo_00.vdf"), shard()).unwrap();
-        let apps = read_appinfo(&steam);
-        std::fs::remove_dir_all(&steam).unwrap();
-        let apps = apps.unwrap();
+        let f = Fake::new("v42", &[App(100, "Jogo Um", "game", 91), App(200, "Jogo Dois", "game", 72)], &[], &[]);
+        let apps = read_appinfo(&f.0).unwrap();
         assert_eq!(apps.len(), 2);
         let field = |id: u32, k: &str| apps[&id].get("common").unwrap().get(k).unwrap();
         assert_eq!(field(100, "name").str().unwrap(), "Jogo Um");
         assert_eq!(field(100, "metacritic_score").int(), Some(91));
         assert_eq!(field(200, "name").str().unwrap(), "Jogo Dois");
         assert_eq!(field(200, "metacritic_score").int(), Some(72));
+    }
+
+    #[test]
+    fn tells_what_is_known_about_apps_outside_the_library() {
+        let apps = [App(100, "Jogo", "Game", 91), App(200, "Expansão", "DLC", 0), App(300, "Recém-comprado", "Game", 0)];
+        let f = Fake::new("fora", &apps, &[100, 200, 300, 500], &[100, 400]);
+        let known = outside(&f.0, &HashSet::from([100, 200, 300, 400, 500])).unwrap();
+        let app = |kind: &str, licensed, shown| Outside { kind: kind.into(), licensed, shown };
+        assert_eq!(known[&100], app("game", true, true));
+        assert_eq!(known[&200], app("dlc", true, false));
+        assert_eq!(known[&300], app("game", true, false));
+        assert_eq!(known[&400], app("", false, true));
+        assert_eq!(known[&500], app("", true, false));
+    }
+
+    #[test]
+    fn stamp_changes_when_steam_writes() {
+        let f = Fake::new("carimbo", &[App(100, "Jogo", "game", 91)], &[100], &[100]);
+        let mut last = stamp(&f.0);
+        assert_eq!(stamp(&f.0), last);
+        // a purchase, new data about a game, and a game that the library showed for the first time
+        let writes: [(&str, Vec<u8>); 3] = [
+            ("appcache/packageinfo.vdf", package(&[100, 200])),
+            ("appcache/appinfo/appinfo_c8.vdf", shard(&[App(200, "Outro", "game", 80)])),
+            ("appcache/librarycache/200/logo.png", b"x".to_vec()),
+        ];
+        for (path, bytes) in writes {
+            std::thread::sleep(std::time::Duration::from_millis(30)); // a folder's time is all that changes
+            f.put(path, &bytes);
+            let now = stamp(&f.0);
+            assert_ne!(now, last, "{path}");
+            last = now;
+        }
+        assert_eq!(stamp(&f.0), last);
+    }
+
+    #[test]
+    fn licenses_time_is_when_steam_wrote_them() {
+        let f = Fake::new("licencas", &[], &[100], &[]);
+        let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs();
+        assert!(licenses_time(&f.0).is_some_and(|t| t.abs_diff(now) < 60));
+        assert_eq!(licenses_time(&f.0.join("sumiu")), None);
+    }
+
+    #[test]
+    fn finds_the_cover_wherever_steam_keeps_it() {
+        let f = Fake::new("capa", &[], &[], &[]);
+        let files = [
+            "1/library_600x900.jpg",
+            "1/header.jpg",
+            "2/header.jpg",
+            "2/3fa9c1/library_capsule.jpg",
+            "3/library_600x900_brazilian.jpg",
+            "4/header.jpg",
+            "4/library_hero.jpg",
+            "5/logo.png",
+        ];
+        for p in files {
+            f.put(&format!("appcache/librarycache/{p}"), b"x");
+        }
+        let found = |id| cover(&f.0, id).map(|p| p.strip_prefix(f.0.join("appcache/librarycache")).unwrap().to_path_buf());
+        assert_eq!(found(1), Some(Path::new("1").join("library_600x900.jpg")));
+        assert_eq!(found(2), Some(Path::new("2").join("3fa9c1").join("library_capsule.jpg")));
+        assert_eq!(found(3), Some(Path::new("3").join("library_600x900_brazilian.jpg")));
+        assert_eq!(found(4), Some(Path::new("4").join("header.jpg")));
+        assert_eq!(found(5), None);
+        assert_eq!(found(6), None);
     }
 
     /// Reads the real library on this PC. Run with: cargo test -- --ignored
