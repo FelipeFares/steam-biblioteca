@@ -371,6 +371,81 @@ mod tests {
         assert_eq!(queries("Risen — Director’s Cut"), ["Risen — Director’s Cut", "Risen"]);
     }
 
+    /// The last thing searched for: the name without what Steam adds to it.
+    fn last(name: &str) -> String {
+        queries(name).pop().unwrap()
+    }
+
+    #[test]
+    fn retries_without_what_steam_adds_to_the_name() {
+        for (name, short) in [
+            ("Mass Effect (2007)", "Mass Effect"),
+            ("Mass Effect 2 (2010) Edition", "Mass Effect 2"),
+            ("Star Wars: Battlefront 2 (Classic, 2005)", "Star Wars: Battlefront 2"),
+            ("Tomb Raider (VI): The Angel of Darkness (2003)", "Tomb Raider: The Angel of Darkness"),
+            ("Medal of Honor(TM) Single Player", "Medal of Honor Single Player"),
+            ("NINJA GAIDEN 3: Razor's Edge [NINJA GAIDEN: Master Collection]", "NINJA GAIDEN 3: Razor's Edge"),
+            ("KINGDOM HEARTS III + Re Mind (DLC)", "KINGDOM HEARTS III"),
+            ("Dying Light 2: Reloaded Edition", "Dying Light 2"),
+            ("Tropico 3 - Steam Special Edition", "Tropico 3"),
+            ("Marvel's Avengers - The Definitive Edition", "Marvel's Avengers"),
+            ("Braid, Anniversary Edition", "Braid"),
+            ("PICO PARK:Classic Edition", "PICO PARK"),
+            ("Slay the Princess — The Pristine Cut", "Slay the Princess"),
+            ("STAR OCEAN - THE LAST HOPE - 4K & Full HD Remaster", "STAR OCEAN THE LAST HOPE"),
+        ] {
+            assert_eq!(last(name), short, "{name}");
+        }
+    }
+
+    #[test]
+    fn retries_without_loose_dashes_and_curly_quotes() {
+        assert_eq!(last("Brothers - A Tale of Two Sons"), "Brothers A Tale of Two Sons");
+        assert_eq!(last("Milky Way Prince – The Vampire Star"), "Milky Way Prince The Vampire Star");
+        assert_eq!(last("KINGDOM HEARTS -HD 1.5+2.5 ReMIX-"), "KINGDOM HEARTS HD 1.5+2.5 ReMIX");
+        assert_eq!(last("Marvel’s Spider-Man Remastered"), "Marvel's Spider-Man");
+    }
+
+    #[test]
+    fn searches_a_plain_name_only_once() {
+        for name in ["Portal 2", "Hector: Ep 1", "(Dis)assemble", "Mount & Blade", "Cut Smash Wrap", "Spider-Man"] {
+            assert_eq!(queries(name), [name]);
+        }
+    }
+
+    #[test]
+    fn the_year_in_the_name_tells_two_games_apart() {
+        let rs = [
+            json!({"game_id": 1, "game_name": "Resident Evil 4", "comp_main": 58320, "release_world": 2023}),
+            json!({"game_id": 2, "game_name": "Resident Evil 4", "comp_main": 56160, "release_world": 2005}),
+        ];
+        // Steam's own year is the one of the PC version
+        assert_eq!(pick(&rs, "Resident Evil 4 (2005)", Some(2014)).unwrap().hltb_id, Some(2));
+        assert_eq!(pick(&rs, "Resident Evil 4", Some(2023)).unwrap().hltb_id, Some(1));
+    }
+
+    #[test]
+    fn picks_by_the_short_name_when_the_whole_one_is_too_different() {
+        let rs = [json!({"game_id": 1, "game_name": "Ninja Gaiden 3: Razor's Edge", "comp_main": 28800})];
+        let e = pick(&rs, "NINJA GAIDEN 3: Razor's Edge [NINJA GAIDEN: Master Collection for PC and Consoles]", None);
+        assert_eq!(e.unwrap().hltb_id, Some(1));
+        // a part of the game that has a name of its own is not the game
+        let rs = [json!({"game_id": 1, "game_name": "Hell Yeah!", "comp_main": 28800})];
+        assert!(pick(&rs, "Something Else Entirely (2012)", None).is_none());
+    }
+
+    #[test]
+    fn a_multiplayer_game_is_a_game() {
+        let rs = [
+            json!({"game_id": 1, "game_name": "Helldivers 2", "game_type": "multi", "comp_main": 114120, "release_world": 2024}),
+            json!({"game_id": 2, "game_name": "Helldivers 2", "game_type": "mod", "comp_main": 3600}),
+        ];
+        assert_eq!(pick(&rs, "HELLDIVERS 2", Some(2024)).unwrap().main, Some(31.7));
+        assert!(pick(&rs[1..], "HELLDIVERS 2", None).is_none());
+        let f = found(&rs);
+        assert_eq!((f[0].dlc, f[1].dlc), (false, true));
+    }
+
     #[test]
     fn picks_game_not_dlc() {
         let rs = vec![

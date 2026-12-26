@@ -502,10 +502,26 @@ mod tests {
     fn a_refresh_by_itself_only_searches_the_games_that_just_arrived() {
         let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
         let games = [game(10), game(20), game(30)];
-        let times = Times::from([("10".into(), None)]); // searched, and the site doesn't have it
+        let times = Times::from([("10".into(), Some(hltb::Entry::default()))]); // searched, and the site doesn't have it
         let before = HashSet::from([10, 20]); // the search for 20 failed, and 30 has just arrived
         let ids = |alone| to_search(&games, &times, &before, alone).iter().map(|g| g.id).collect::<Vec<_>>();
         assert_eq!(ids(false), [20, 30]);
         assert_eq!(ids(true), [30]);
+    }
+
+    #[test]
+    fn what_the_old_search_did_not_find_is_searched_once_more() {
+        let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let games = [game(10), game(20)];
+        // the way each version writes "not found" in hltb.json
+        let old: Times = serde_json::from_str(r#"{"10": null, "20": {"hltb_id": 7, "hltb_name": "Jogo", "sim": 1.0}}"#).unwrap();
+        let before = HashSet::from([10, 20]);
+        let ids = |times: &Times, alone| to_search(&games, times, &before, alone).iter().map(|g| g.id).collect::<Vec<_>>();
+        assert_eq!(ids(&old, false), [10]);
+        assert!(ids(&old, true).is_empty()); // not when it starts by itself
+        let mut new = old.clone();
+        new.insert("10".into(), Some(hltb::Entry::default()));
+        let read: Times = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+        assert!(ids(&read, false).is_empty());
     }
 }
