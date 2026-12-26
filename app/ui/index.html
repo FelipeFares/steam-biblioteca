@@ -514,12 +514,15 @@ $('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(co
 
 // Capas que a Steam já guardou neste PC. O lugar da imagem fica reservado, com as iniciais, até ela chegar.
 const covers=new Map(); // id -> endereço da imagem
+const taken=new WeakSet(); // as caixas que já têm a capa, ou estão à espera dela
 const coverBox=(id,name,style)=>`<span class="capa"${id?` data-capa="${id}"`:''} aria-hidden="true" style="--c:${PAL[style]||'#66c0f4'}">${esc((name.match(/[\p{L}\p{N}]+/gu)||[]).slice(0,2).map(w=>w[0].toUpperCase()).join(''))}</span>`;
 async function coversIn(box){
   for(const el of box.querySelectorAll('[data-capa]')){
     const id=+el.dataset.capa;
+    if(taken.has(el))continue;
+    taken.add(el);
     if(!covers.has(id)){const src=await E.cover?.(id).catch(()=>'');if(src)covers.set(id,src)}
-    if(!covers.has(id)||!el.isConnected)continue;
+    if(!covers.has(id)||!el.isConnected){taken.delete(el);continue}
     const im=new Image();im.alt='';
     im.onload=()=>{if(im.naturalWidth>im.naturalHeight)im.className='wide';el.replaceChildren(im)};
     im.src=covers.get(id);
@@ -545,6 +548,7 @@ function novosDraw(){
   if(html===onNew)return;
   onNew=html;$('#novosp').innerHTML=html;coversIn($('#novosp'));
 }
+E.newCovers=()=>coversIn($('#novosp'));
 $('#novosp').onclick=e=>{
   const b=e.target.closest('[data-novo]');if(!b)return;
   const g=G.find(x=>x.i===+b.dataset.novo),k=b.dataset.como;
@@ -748,6 +752,7 @@ let shown='';
 const show=(d,calm)=>{
   const key=JSON.stringify([d.styles,d.games]);
   if(key!==shown){shown=key;d.updated=day(d);E.load(d,calm)}else $('#upd').textContent=day(d);
+  E.newCovers(); // a cover can reach the disk after its game
 };
 // De quando são os dados da Steam. Refeito de tempos em tempos: com o app aberto, "hoje" vira "ontem"
 let told; // o que a linha de status diz depois de atualizar
