@@ -191,12 +191,57 @@ pub fn clean(n: &str) -> String {
     EDITION.replace(&n, "").trim().to_string()
 }
 
-/// What to search for, in order: the name as typed, then without edition words and symbols.
+/// The name without what Steam adds to it and HowLongToBeat doesn't have: notes in brackets,
+/// editions, remasters, expansions ("+ ..."), loose dashes and curly quotes.
+fn short(name: &str) -> String {
+    static CUTS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+        [
+            r"\s*[(\[][^)\]]*[)\]]\B", // "(2007)", "[Master Collection]"; "(Dis)assemble" stays
+            r"\s\+\s+[^\d\s].*$",      // "+ Re Mind"; "Pro Skater 3 + 4" stays
+            r"(?i)[\s:,–—-]+(?:(?:4k|full|hd|&)\s+)*remaster(?:ed)?$",
+        ]
+        .map(|r| Regex::new(r).unwrap())
+        .into()
+    });
+    // what is left of "- The Definitive Edition" and "- Steam Special Edition" without the known words
+    static LEFT_OVER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?i)(?:[:,]|\s[–—-])\s*(?:the|steam)?$").unwrap());
+    // an edition with a name of its own: ": Reloaded Edition", "— The Pristine Cut"
+    static NAMED: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)^(.+)(?:[:,]|\s[–—-])\s*(?:(?:[^:,]*\s)?edition|the\s[^:,]*\scut)$|^(.+)\sedition$").unwrap()
+    });
+    static LOOSE_DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|\s)[–—-]+|[–—-]+(?:\s|$)").unwrap());
+
+    let mut n = name.replace(['’', '‘'], "'").trim().to_string();
+    for cut in CUTS.iter() {
+        n = cut.replace_all(&n, "").trim().to_string();
+    }
+    n = LEFT_OVER.replace(&clean(&n), "").to_string();
+    n = NAMED.replace(&n, "$1$2").to_string();
+    LOOSE_DASH.replace_all(&n, " ").split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// Drops the empty ones and the repeated ones.
+fn distinct(names: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut out = vec![];
+    for n in names {
+        if !n.is_empty() && !out.contains(&n) {
+            out.push(n);
+        }
+    }
+    out
+}
+
+/// What to search for, in order: the name as typed, then without edition words and symbols, then
+/// without anything that Steam adds to it. Each one is for when the ones before found nothing.
 pub fn queries(name: &str) -> Vec<String> {
-    let mut q = vec![name.trim().to_string()];
-    let short = clean(name);
-    if !short.is_empty() && short != q[0] {
-        q.push(short);
+    distinct([name.trim().to_string(), clean(name), short(name)])
+}
+
+/// The same for the games of the library, which are many: skips the name as Steam writes it.
+pub fn library_queries(name: &str) -> Vec<String> {
+    let q = distinct([clean(name), short(name)]);
+    if q.is_empty() {
+        return queries(name); // a game called just "Ultimate"
     }
     q
 }
@@ -266,6 +311,11 @@ pub struct Found {
     pub hf: Option<f64>,
 }
 
+/// Not a DLC nor a mod. The games that are mostly multiplayer have a type of their own.
+fn is_game(r: &Value) -> bool {
+    matches!(r["game_type"].as_str().unwrap_or("game"), "game" | "multi")
+}
+
 pub fn found(results: &[Value]) -> Vec<Found> {
     results
         .iter()
@@ -273,7 +323,7 @@ pub fn found(results: &[Value]) -> Vec<Found> {
             Some(Found {
                 nome: r["game_name"].as_str()?.to_string(),
                 ano: r["release_world"].as_i64().filter(|y| *y > 0),
-                dlc: r["game_type"].as_str().unwrap_or("game") != "game",
+                dlc: !is_game(r),
                 h: hours(r, "comp_main"),
                 hp: hours(r, "comp_plus"),
                 hf: hours(r, "comp_100"),
@@ -282,11 +332,22 @@ pub fn found(results: &[Value]) -> Vec<Found> {
         .collect()
 }
 
-/// Picks the result that is this game, or None when no result is close enough.
+/// The year that Steam wrote in the name, and the name without it: "Resident Evil 4 (2005)".
+fn split_year(name: &str) -> Option<(String, i32)> {
+    static YEAR: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"\s*[(\[][^)\]]*\b((?:19|20)\d\d)\b[^)\]]*[)\]]").unwrap());
+    let year = YEAR.captures(name)?[1].parse().ok()?;
+    Some((YEAR.replace(name, "").to_string(), year))
+}
+
+/// Picks the result that is this game, or None when no result is close enough. A year in the name
+/// wins over `year`: Steam's own is the one of the PC version, which can be much later.
 pub fn pick(results: &[Value], name: &str, year: Option<i32>) -> Option<Entry> {
+    let split = split_year(name);
+    let (name, year) = split.as_ref().map_or((name, year), |(n, y)| (n.as_str(), Some(*y)));
     let mut best: Option<(f64, &Value)> = None;
     for r in results {
-        if r["game_type"].as_str().unwrap_or("game") != "game" {
+        if !is_game(r) {
             continue; // DLCs and mods
         }
         let rn = r["game_name"].as_str().unwrap_or_default();
@@ -392,10 +453,29 @@ mod tests {
             ("Braid, Anniversary Edition", "Braid"),
             ("PICO PARK:Classic Edition", "PICO PARK"),
             ("Slay the Princess — The Pristine Cut", "Slay the Princess"),
+            ("DARK SOULS™: Prepare To Die Edition", "DARK SOULS"),
+            ("Onimusha: Warlords HD Remaster", "Onimusha: Warlords"),
             ("STAR OCEAN - THE LAST HOPE - 4K & Full HD Remaster", "STAR OCEAN THE LAST HOPE"),
         ] {
             assert_eq!(last(name), short, "{name}");
         }
+    }
+
+    /// Cutting more than the addition would find another game of the series.
+    #[test]
+    fn keeps_what_belongs_to_the_game() {
+        assert_eq!(last("Divinity: Original Sin Enhanced Edition"), "Divinity: Original Sin");
+        assert_eq!(last("Hollow Knight: Silksong Deluxe Edition"), "Hollow Knight: Silksong");
+        assert_eq!(last("Captain Tsubasa - Rise of New Champions Ultimate Edition"), "Captain Tsubasa Rise of New Champions");
+        assert_eq!(last("Tony Hawk's Pro Skater 3 + 4"), "Tony Hawk's Pro Skater 3 + 4");
+    }
+
+    #[test]
+    fn the_library_starts_from_the_name_without_edition_words() {
+        assert_eq!(library_queries("Risen™ - Gold Edition"), ["Risen"]);
+        assert_eq!(library_queries("Tropico 3 - Steam Special Edition"), ["Tropico 3 - Steam", "Tropico 3"]);
+        assert_eq!(library_queries("Portal 2"), ["Portal 2"]);
+        assert_eq!(library_queries("Gold Edition"), ["Gold Edition"]); // nothing would be left of it
     }
 
     #[test]
@@ -425,13 +505,12 @@ mod tests {
     }
 
     #[test]
-    fn picks_by_the_short_name_when_the_whole_one_is_too_different() {
-        let rs = [json!({"game_id": 1, "game_name": "Ninja Gaiden 3: Razor's Edge", "comp_main": 28800})];
-        let e = pick(&rs, "NINJA GAIDEN 3: Razor's Edge [NINJA GAIDEN: Master Collection for PC and Consoles]", None);
-        assert_eq!(e.unwrap().hltb_id, Some(1));
-        // a part of the game that has a name of its own is not the game
-        let rs = [json!({"game_id": 1, "game_name": "Hell Yeah!", "comp_main": 28800})];
-        assert!(pick(&rs, "Something Else Entirely (2012)", None).is_none());
+    fn the_year_in_the_name_is_not_a_sequel_number() {
+        let rs = [
+            json!({"game_id": 1, "game_name": "Left 4 Dead 2", "comp_main": 28800, "release_world": 2009}),
+            json!({"game_id": 2, "game_name": "Left 4 Dead", "comp_main": 21600, "release_world": 2008}),
+        ];
+        assert_eq!(pick(&rs, "Left 4 Dead (2008)", None).unwrap().hltb_id, Some(2));
     }
 
     #[test]

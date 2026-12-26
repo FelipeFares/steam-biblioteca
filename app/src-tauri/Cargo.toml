@@ -1,6 +1,6 @@
 [package]
 name = "estante-steam"
-version = "0.6.2"
+version = "0.6.3"
 description = "Explore sua biblioteca Steam cruzando duração, nota do Metacritic e estilo de jogo"
 edition = "2021"
 license = "MIT"
