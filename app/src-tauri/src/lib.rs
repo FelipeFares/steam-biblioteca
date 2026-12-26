@@ -228,6 +228,13 @@ struct Config {
     backup_dir: Option<PathBuf>,
 }
 
+/// Today on the clock of this PC, for the name of the copy.
+fn today() -> (i32, u32, u32) {
+    use chrono::Datelike;
+    let d = chrono::Local::now();
+    (d.year(), d.month(), d.day())
+}
+
 fn now() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs() as i64)
 }
@@ -235,7 +242,7 @@ fn now() -> i64 {
 /// Copies the marks to the user's backup folder, if there is one.
 fn run_backup(dir: &PathBuf, shelf: &Shelf) -> Result<(), String> {
     match read_json::<Config>(&dir.join("config.json")).backup_dir {
-        Some(dest) => marks::backup(&dest, shelf, steam::ymd(now())).map(|_| ()),
+        Some(dest) => marks::backup(&dest, shelf, today()).map(|_| ()),
         None => Ok(()),
     }
 }
@@ -364,7 +371,7 @@ async fn choose_backup_dir(app: AppHandle, lock: State<'_, MarksLock>) -> Result
     let dest = picked.into_path().map_err(|e| e.to_string())?;
     let _held = lock.0.lock().map_err(|e| e.to_string())?;
     let dir = data_dir(&app)?;
-    marks::backup(&dest, &marks::load(&dir)?, steam::ymd(now()))?;
+    marks::backup(&dest, &marks::load(&dir)?, today())?;
     write_json(&dir.join("config.json"), &Config { backup_dir: Some(dest.clone()) })?;
     Ok(Some(dest))
 }
@@ -469,6 +476,27 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Prints the date for the test below, which gives it another time zone.
+    #[test]
+    fn prints_today() {
+        println!("today={:?}", today());
+    }
+
+    #[test]
+    #[cfg(unix)] // Windows ignores TZ
+    fn the_copy_has_the_date_of_this_pc_and_not_the_utc_one() {
+        let date = |tz| {
+            let me = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", "tests::prints_today", "--nocapture"])
+                .env("TZ", tz)
+                .output()
+                .unwrap();
+            String::from_utf8(me.stdout).unwrap().split_once("today=").unwrap().1.lines().next().unwrap().to_string()
+        };
+        // 25 hours apart: never the same day
+        assert_ne!(date("XXX+12"), date("XXX-13"));
+    }
 
     #[test]
     fn a_refresh_by_itself_only_searches_the_games_that_just_arrived() {

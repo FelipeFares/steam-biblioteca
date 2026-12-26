@@ -48,13 +48,18 @@ struct Name {
     game: String,
     /// " the witcher 3 wild hunt ": the words of `game` between spaces, to find a name inside another.
     words: String,
+    /// "Uncharted" in "Uncharted: Legacy of Thieves", in the form of `words`; empty when there is no subtitle.
+    series: String,
 }
 
 impl Name {
     fn new(name: &str) -> Self {
-        let whole = words(name);
-        let game = Some(words(&clean(name))).filter(|g| !g.is_empty()).unwrap_or_else(|| whole.clone());
-        Name { whole: whole.replace(' ', ""), game: game.replace(' ', ""), words: format!(" {} ", digits(&game)) }
+        // the store translates "Part I"
+        let same_part = |s: String| format!(" {s} ").replace(" parte ", " part ").trim().to_string();
+        let whole = same_part(words(name));
+        let game = Some(same_part(words(&clean(name)))).filter(|g| !g.is_empty()).unwrap_or_else(|| whole.clone());
+        let series = subtitle(name).map_or(String::new(), |(series, _)| format!(" {} ", digits(&words(series))));
+        Name { series, whole: whole.replace(' ', ""), game: game.replace(' ', ""), words: format!(" {} ", digits(&game)) }
     }
 
     /// All the words of `o`, three letters at least, are in this name: "Witcher 3" in "The Witcher 3: Wild Hunt".
@@ -62,10 +67,28 @@ impl Name {
         o.words.len() >= 3 + 2 && self.words.contains(&o.words)
     }
 
-    /// This name is `o`, four letters at least, and something else: "Portal 2 - Portais Extras" and "Portal 2".
-    fn goes_on_from(&self, o: &Name) -> bool {
-        o.words.len() >= 4 + 2 && self.words.starts_with(&o.words)
+    /// This name is `o`, four letters at least, and something else, after it ("Portal 2 - Portais Extras" and
+    /// "Portal 2") or in the middle, after two words ("Dying Light 2 Stay Human: Reloaded" and "Dying Light 2: Reloaded").
+    fn has_more_than(&self, o: &Name) -> bool {
+        let in_the_middle = |(at, _): (usize, &str)| {
+            o.words[..at].split_whitespace().count() >= 2 && self.words.starts_with(&o.words[..=at]) && self.words.ends_with(&o.words[at..])
+        };
+        o.words.len() >= 4 + 2
+            && self.words.len() > o.words.len()
+            && (self.words.starts_with(&o.words) || o.words.match_indices(' ').any(in_the_middle))
     }
+}
+
+/// "Uncharted: Legacy of Thieves" in two: the series and the subtitle.
+fn subtitle(name: &str) -> Option<(&str, &str)> {
+    [": ", " - ", " – ", " — "].iter().filter_map(|s| name.split_once(s)).min_by_key(|(series, _)| series.len())
+}
+
+/// The subtitle is in Portuguese, so the library may have the game with another one, in English.
+fn translated(name: &str) -> bool {
+    subtitle(name).is_some_and(|(_, s)| {
+        s.to_lowercase().contains(['ã', 'õ', 'ç']) || words(s).split(' ').any(|w| ["da", "das", "de", "dos", "os", "um", "uma"].contains(&w))
+    })
 }
 
 /// "III" as "3": the store writes one, and people type the other.
@@ -122,7 +145,12 @@ pub fn check(asked: &[Asked], library: &[Owned], outside: &HashMap<u32, Outside>
             None => found("tem", &same)
                 .or_else(edition)
                 .or_else(|| found("parecido", &|n| n.has(&name)))
-                .or_else(|| found("parecido", &|n| name.goes_on_from(n))),
+                .or_else(|| {
+                    // the closest one: "The Witcher 3", and not "The Witcher"
+                    let most = names.iter().filter(|(_, n)| name.has_more_than(n)).map(|(_, n)| n.words.len()).max()?;
+                    found("parecido", &|n| n.words.len() == most && name.has_more_than(n))
+                })
+                .or_else(|| found("parecido", &|n| translated(&a.nome) && name.series.len() >= 4 + 2 && n.series == name.series)),
         }
     };
     asked.iter().map(|a| answer(a).unwrap_or_else(|| Answer::new("nao", vec![]))).collect()
@@ -231,6 +259,35 @@ mod tests {
         for name in ["itcher 3", "Hunt Wild", "Witcher 4", "Portal 3", "Or"] {
             assert_eq!(one(by_name(name), &[]), answer("nao", &[]), "{name}");
         }
+    }
+
+    #[test]
+    fn a_name_the_store_translates_is_found() {
+        let library = [
+            (1, "The Last of Us™ Part I"),
+            (2, "The Last of Us™ Part II Remastered"),
+            (3, "UNCHARTED™: Legacy of Thieves Collection"),
+            (4, "GWENT: Rogue Mage"),
+        ]
+        .map(|(i, n)| Owned { i, n: n.into() });
+        let ask = |n: &str| check(&[by_name(n)], &library, &HashMap::new()).remove(0);
+        assert_eq!(ask("The Last of Us™ Parte I"), answer("tem", &[1]));
+        assert_eq!(ask("The Last of Us™ Parte II Remastered"), answer("tem", &[2]));
+        assert_eq!(ask("The Last of Us™ Parte II"), answer("edicao", &[2]));
+        assert_eq!(ask("UNCHARTED™: Coleção Legado dos Ladrões"), answer("parecido", &[3]));
+        // another subtitle in English is another game
+        assert_eq!(ask("GWENT: The Witcher Card Game"), answer("nao", &[]));
+    }
+
+    #[test]
+    fn the_closest_of_the_series_is_the_one_shown() {
+        let library = [(1, "Dying Light"), (2, "Dying Light 2: Reloaded Edition"), (3, "The Witcher: Enhanced Edition"), (4, "The Witcher 3: Wild Hunt"), (5, "The Last Game")]
+            .map(|(i, n)| Owned { i, n: n.into() });
+        let ask = |n: &str| check(&[by_name(n)], &library, &HashMap::new()).remove(0);
+        assert_eq!(ask("Dying Light 2 Stay Human: Reloaded Edition"), answer("parecido", &[2])); // more words in the middle
+        assert_eq!(ask("The Witcher 3: Wild Hunt — Songs of the Past"), answer("parecido", &[4]));
+        assert_eq!(ask("Dying Light: The Beast"), answer("parecido", &[1]));
+        assert_eq!(ask("The Best Last Game"), answer("nao", &[])); // one word in common before the gap is not enough
     }
 
     #[test]
