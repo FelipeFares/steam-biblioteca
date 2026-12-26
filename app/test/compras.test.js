@@ -37,6 +37,21 @@ test('nomes, um por linha, sem os preços e botões da loja', () => {
   assert.deepEqual(C.fromText(text), ["Don't Starve", 'Ori and the Blind Forest', '7 Days to Die', 'Hades', '140'].map(nome => ({ nome })));
 });
 
+test('lista colada só como texto: sem datas, avisos de data nem de desconto', () => {
+  const text = [
+    'The Witcher 4', 'A ser anunciada',
+    'Hades', '18/mai./2015', '60% de desconto. Preço original: R$159,99. Preço com desconto: R$63,99.', '-60%', 'R$159,99', 'R$63,99',
+    'Hades II', 'Em breve', '9 de novembro de 2018', '24/12/2026', 'mai. 2026',
+    'Celeste', 'May 18, 2015', '18 May, 2015', '60% off. $39.99 normally, discounted to $15.99', 'Coming soon', 'To be announced',
+  ].join('\n');
+  assert.deepEqual(C.fromText(text).map(x => x.nome), ['The Witcher 4', 'Hades', 'Hades II', 'Celeste']);
+});
+
+test('nome de jogo com ano, número ou porcentagem não é data nem desconto', () => {
+  const names = ['100% Orange Juice', 'Football Manager 2024', 'F1 2020', 'Mars 2030', 'NBA 2K27', '7 Days to Die', '2048', 'May', '1979 Revolution'];
+  assert.deepEqual(C.fromText(names.join('\n')).map(x => x.nome), names);
+});
+
 test('links no meio do texto, sem repetir o nome que vem logo depois', () => {
   const text = `[7 Days to Die](${store('app/251570/7_Days_to_Die?snr=1_7_7')})\n7 Days to Die\n-55%\n${store('app/261570/Ori_and_the_Blind_Forest/')}\n${store('bundle/232/Pacote_Valve/')}\nHades\nhades`;
   assert.deepEqual(C.fromText(text), [
@@ -53,8 +68,24 @@ test('nome escrito antes do link do mesmo jogo não vira outro item', () => {
 });
 
 test('jogo colado com link continua na lista, mesmo com nome de número, botão ou símbolo', () => {
-  const pasted = new Map([{ id: 70, nome: '7' }, { id: 80, nome: 'Free' }, { id: 90, nome: '!?' }].map(x => [x.nome, x]));
+  const pasted = new Map();
+  C.remember(pasted, [{ id: 70, nome: '7' }, { id: 80, nome: 'Free' }, { id: 90, nome: '!?' }], '');
   assert.deepEqual(C.fromText('7\n Free \n!?\n8\nAdd\nHades', pasted), [{ id: 70, nome: '7' }, { id: 80, nome: 'Free' }, { id: 90, nome: '!?' }, { nome: 'Hades' }]);
+});
+
+test('dois jogos com o mesmo nome continuam os dois', () => {
+  const old = { id: 3970, nome: 'Prey' }, recent = { id: 480490, nome: 'Prey' }, other = { id: 70, nome: 'Half-Life' };
+  const pasted = new Map();
+  C.remember(pasted, [old, recent], '');
+  assert.deepEqual(C.fromText('Prey\nPrey', pasted), [old, recent]);
+  // one at a time: the first is still in the box when the second arrives
+  C.remember(pasted, [old], '');
+  C.remember(pasted, [recent], 'Half-Life\n Prey ');
+  assert.deepEqual(C.fromText('Half-Life\nPrey\nPrey', pasted), [{ nome: 'Half-Life' }, old, recent]);
+  // a new list takes the place of the last one
+  C.remember(pasted, [other], '');
+  C.remember(pasted, [recent], '');
+  assert.deepEqual(C.fromText('Prey\nHalf-Life', pasted), [recent, { nome: 'Half-Life' }]);
 });
 
 let next = 1;

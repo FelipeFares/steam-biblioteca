@@ -2,12 +2,20 @@
 (function (root) {
   const LINK = /store\.steampowered\.com\/(?:agecheck\/)?(app|sub|bundle)\/(\d+)(?:\/([^/?#\s"')\]]*))?/i;
   // what the store writes around the names, in English and in Portuguese
-  const BUTTONS = new Set(['add', 'remove', 'add to cart', 'for my account', 'free', 'free to play', 'adicionar', 'remover', 'adicionar ao carrinho', 'para minha conta', 'para a minha conta', 'gratis', 'gratuito']);
-  const PRICE = /^-?\d+%$|^(R\$|US\$|\$|€|£)\s?\d|^\d+[.,]\d{2}\s?(€|\$|£)$/;
+  const LABELS = new Set(['add', 'remove', 'add to cart', 'for my account', 'free', 'free to play', 'adicionar', 'remover', 'adicionar ao carrinho', 'para minha conta', 'para a minha conta', 'gratis', 'gratuito', 'coming soon', 'to be announced', 'em breve', 'a ser anunciada']);
+  // "60% de desconto. Preço original: R$159,99..." too, but not "100% Orange Juice"
+  const PRICE = /^-?\d+%($| off\b| de desconto\b)|^(R\$|US\$|\$|€|£)\s?\d|^\d+[.,]\d{2}\s?(€|\$|£)$/i;
+  const MONTHS = 'january february march april may june july august september october november december janeiro fevereiro marco abril maio junho julho agosto setembro outubro novembro dezembro'.split(' ');
 
   // "Don't Starve", "Dont_Starve" -> "dontstarve": only to tell whether two names are the same
   const bare = s => s.normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
   const plain = s => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+  // "18/mai./2015", "May 18, 2015", "24/12/2026", "maio de 2026". Not a year alone: it may be a game
+  function isDate(s) {
+    const parts = plain(s).split(/[^\p{L}\p{N}]+/u).filter(x => x && x !== 'de'), year = parts.pop();
+    return /^(19|20)\d\d$/.test(year) && parts.length > 0 && parts.every(x => /^\d\d?$/.test(x) || x.length > 2 && MONTHS.some(m => m.startsWith(x)));
+  }
 
   function item(match, text) {
     const [, kind, id, slug] = match;
@@ -34,14 +42,22 @@
     return m ? [item(m, l.text)] : [];
   }));
 
-  // Names or store addresses, one per line. `known`: name -> item, for the ones that came from links
+  // The box shows only names, and two games can have the same one: `known` keeps, for each name, the
+  // items that came from links. `rest` is what stays in the box when `items` arrive.
+  function remember(known, items, rest) {
+    const kept = new Set(rest.split('\n').map(x => x.trim()));
+    for (const name of known.keys()) if (!kept.has(name)) known.delete(name);
+    for (const x of items) known.set(x.nome, [...known.get(x.nome) || [], x]);
+  }
+
+  // Names or store addresses, one per line
   const fromText = (text, known) => unique(text.split('\n').flatMap(line => {
     const same = known?.get(line.trim());
-    if (same) return [same];
+    if (same) return same;
     const links = [...line.matchAll(new RegExp(LINK, 'gi'))];
     if (links.length) return links.map(m => item(m, ''));
     const nome = line.trim().replace(/^([-•*]|\d+[.)])\s+/, '');
-    const skip = !bare(nome) || nome.length > 120 || /^\d{1,2}$/.test(nome) || PRICE.test(nome) || BUTTONS.has(plain(nome));
+    const skip = !bare(nome) || nome.length > 120 || /^\d{1,2}$/.test(nome) || PRICE.test(nome) || isDate(nome) || LABELS.has(plain(nome));
     return skip ? [] : [{ nome }];
   }));
 
@@ -76,5 +92,5 @@
     };
   }
 
-  root.Compras = { fromLinks, fromText, arrived, when, watcher };
+  root.Compras = { fromLinks, fromText, remember, arrived, when, watcher };
 })(typeof window === 'undefined' ? globalThis : window);

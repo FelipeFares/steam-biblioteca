@@ -21,7 +21,7 @@ pub struct Owned {
 /// What the app knows about a pasted game. `r` is one of:
 /// - tem: it is in the library, the user's own or the family's;
 /// - edicao: the library has another edition of it;
-/// - parecido: no number to be sure, but the library has a close name;
+/// - parecido: it can't be sure, but the library has a close name;
 /// - licenca: Steam knows a license for it, but the library hasn't shown the game;
 /// - outro: not a game, so the app doesn't follow it (`tipo` says what it is);
 /// - nao: not found.
@@ -42,29 +42,41 @@ impl Answer {
 
 /// A name in the forms that matter to compare it.
 struct Name {
-    /// Lowercase words, without accents, punctuation or ™.
-    words: String,
     /// The words together, so that "S.T.A.L.K.E.R." is "STALKER".
     whole: String,
     /// The same without "Remastered", "Deluxe Edition"...
     game: String,
+    /// " the witcher 3 wild hunt ": the words of `game` between spaces, to find a name inside another.
+    words: String,
 }
 
 impl Name {
     fn new(name: &str) -> Self {
-        let words = words(name);
-        let whole = words.replace(' ', "");
-        let game = self::words(&clean(name)).replace(' ', "");
-        Name { game: if game.is_empty() { whole.clone() } else { game }, words, whole }
+        let whole = words(name);
+        let game = Some(words(&clean(name))).filter(|g| !g.is_empty()).unwrap_or_else(|| whole.clone());
+        Name { whole: whole.replace(' ', ""), game: game.replace(' ', ""), words: format!(" {} ", digits(&game)) }
     }
 
-    /// One name is the start of the other, up to the end of a word.
-    fn close_to(&self, o: &Name) -> bool {
-        let starts = |long: &str, short: &str| short.chars().count() > 3 && long.starts_with(&format!("{short} "));
-        starts(&self.words, &o.words) || starts(&o.words, &self.words)
+    /// All the words of `o`, three letters at least, are in this name: "Witcher 3" in "The Witcher 3: Wild Hunt".
+    fn has(&self, o: &Name) -> bool {
+        o.words.len() >= 3 + 2 && self.words.contains(&o.words)
+    }
+
+    /// This name is `o`, four letters at least, and something else: "Portal 2 - Portais Extras" and "Portal 2".
+    fn goes_on_from(&self, o: &Name) -> bool {
+        o.words.len() >= 4 + 2 && self.words.starts_with(&o.words)
     }
 }
 
+/// "III" as "3": the store writes one, and people type the other.
+fn digits(words: &str) -> String {
+    const ROMAN: [&str; 16] =
+        ["i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi"];
+    let digit = |w| ROMAN.iter().position(|r| *r == w).map_or(String::from(w), |i| (i + 1).to_string());
+    words.split(' ').map(digit).collect::<Vec<_>>().join(" ")
+}
+
+/// Lowercase words, without accents, punctuation or ™.
 fn words(name: &str) -> String {
     let mut out = String::new();
     for c in name.to_lowercase().replace('&', " and ").chars() {
@@ -101,13 +113,16 @@ pub fn check(asked: &[Asked], library: &[Owned], outside: &HashMap<u32, Outside>
     };
     let answer = |a: &Asked| {
         let name = Name::new(&a.nome);
+        let same = |n: &Name| !name.whole.is_empty() && n.whole == name.whole;
         let edition = || found("edicao", &|n| !name.game.is_empty() && n.game == name.game);
         match a.id {
             Some(id) if library.iter().any(|g| g.i == id) => Some(Answer::new("tem", vec![id])),
-            Some(id) => outside.get(&id).and_then(by_steam).or_else(edition),
-            None => found("tem", &|n| !name.whole.is_empty() && n.whole == name.whole)
+            // the very same name is another game, not an edition: Prey came out in 2006 and in 2017
+            Some(id) => outside.get(&id).and_then(by_steam).or_else(|| found("parecido", &same)).or_else(edition),
+            None => found("tem", &same)
                 .or_else(edition)
-                .or_else(|| found("parecido", &|n| n.close_to(&name))),
+                .or_else(|| found("parecido", &|n| n.has(&name)))
+                .or_else(|| found("parecido", &|n| name.goes_on_from(n))),
         }
     };
     asked.iter().map(|a| answer(a).unwrap_or_else(|| Answer::new("nao", vec![]))).collect()
@@ -137,6 +152,8 @@ mod tests {
             (60, "Pokémon & Friends"),
             (70, "東方"),
             (80, "Portal 2"),
+            (90, "DARK SOULS™ III"),
+            (100, "The Last of Us™ Part I"),
         ]
         .map(|(i, n)| Owned { i, n: n.into() })
         .into()
@@ -192,8 +209,36 @@ mod tests {
     fn a_close_name_is_a_doubt_and_not_an_answer() {
         assert_eq!(one(by_name("The Witcher 3"), &[]), answer("parecido", &[40]));
         assert_eq!(one(by_name("Portal 2 - Portais Extras"), &[]), answer("parecido", &[80]));
+        assert_eq!(one(by_name("Dark Souls: Prepare To Die Edition"), &[]), answer("parecido", &[30]));
         assert_eq!(one(by_name("Port"), &[]), answer("nao", &[])); // only whole words
         assert_eq!(one(by_name("???"), &[]), answer("nao", &[]));
+    }
+
+    #[test]
+    fn a_name_typed_without_its_start_or_its_end_is_a_doubt() {
+        for (name, id) in [
+            ("Witcher 3", 40),
+            ("wild hunt", 40),
+            ("Witcher 3 GOTY", 40), // the edition doesn't get in the way
+            ("Ori", 10),
+            ("Blind Forest", 10),
+            ("Dark Souls 3", 90), // the store writes III
+            ("Last of Us Part 1", 100),
+        ] {
+            assert_eq!(one(by_name(name), &[]), answer("parecido", &[id]), "{name}");
+        }
+        // whole words, and in the same order
+        for name in ["itcher 3", "Hunt Wild", "Witcher 4", "Portal 3", "Or"] {
+            assert_eq!(one(by_name(name), &[]), answer("nao", &[]), "{name}");
+        }
+    }
+
+    #[test]
+    fn another_game_with_the_same_name_is_a_doubt_and_not_an_edition() {
+        // Prey (2006) and Prey (2017) are different games
+        let library = [Owned { i: 480490, n: "Prey".into() }];
+        let both = check(&[by_id(3970, "PREY"), by_id(480490, "Prey")], &library, &HashMap::new());
+        assert_eq!(both, [answer("parecido", &[480490]), answer("tem", &[480490])]);
     }
 
     #[test]
