@@ -68,7 +68,7 @@ dialog::backdrop{background:#060b10cc}
 #tem{width:min(680px,calc(100vw - 32px))}
 #tem[open]{display:flex;flex-direction:column;max-height:calc(100vh - 40px)}
 #tem h3{font-size:30px}
-#temmsg{color:var(--ink);font-weight:600;margin:12px 0 8px}
+#temmsg{color:var(--ink);font-weight:600;margin:12px 0 8px;flex-shrink:0} /* or the min-height of .appmsg lets the column cut its second line */
 #temform{display:grid;gap:10px;justify-items:start;margin-top:12px}
 #temform label{width:100%}
 #temlist{list-style:none;margin:0;padding:0;display:grid;gap:4px;overflow-y:auto}
@@ -514,12 +514,15 @@ $('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(co
 
 // Capas que a Steam já guardou neste PC. O lugar da imagem fica reservado, com as iniciais, até ela chegar.
 const covers=new Map(); // id -> endereço da imagem
+const taken=new WeakSet(); // as caixas que já têm a capa, ou estão à espera dela
 const coverBox=(id,name,style)=>`<span class="capa"${id?` data-capa="${id}"`:''} aria-hidden="true" style="--c:${PAL[style]||'#66c0f4'}">${esc((name.match(/[\p{L}\p{N}]+/gu)||[]).slice(0,2).map(w=>w[0].toUpperCase()).join(''))}</span>`;
 async function coversIn(box){
   for(const el of box.querySelectorAll('[data-capa]')){
     const id=+el.dataset.capa;
+    if(taken.has(el))continue;
+    taken.add(el);
     if(!covers.has(id)){const src=await E.cover?.(id).catch(()=>'');if(src)covers.set(id,src)}
-    if(!covers.has(id)||!el.isConnected)continue;
+    if(!covers.has(id)||!el.isConnected){taken.delete(el);continue}
     const im=new Image();im.alt='';
     im.onload=()=>{if(im.naturalWidth>im.naturalHeight)im.className='wide';el.replaceChildren(im)};
     im.src=covers.get(id);
@@ -545,6 +548,7 @@ function novosDraw(){
   if(html===onNew)return;
   onNew=html;$('#novosp').innerHTML=html;coversIn($('#novosp'));
 }
+E.newCovers=()=>coversIn($('#novosp'));
 $('#novosp').onclick=e=>{
   const b=e.target.closest('[data-novo]');if(!b)return;
   const g=G.find(x=>x.i===+b.dataset.novo),k=b.dataset.como;
@@ -564,7 +568,7 @@ $('#novosmore').onclick=()=>{kept.clear();Object.assign(st,NOFILTER,{sort:'d'});
 // Já tenho?: confere na biblioteca o que foi copiado da loja
 const ASKMAX=100;
 let asking=0,answers=[];
-const pasted=new Map(); // nome na caixa -> o que veio colado, com o número do jogo
+const pasted=new Map(); // nome na caixa -> os jogos colados com esse nome, com o número de cada um
 const KIND={dlc:'uma DLC',music:'uma trilha sonora',demo:'uma demonstração',tool:'uma ferramenta',application:'um programa',video:'um vídeo'};
 function verdict(x){
   const L=(x.jogos||[]).map(id=>G.find(g=>g.i===id)).filter(Boolean),g=L[0],names=L.map(g=>g.n).join(', ');
@@ -574,7 +578,7 @@ function verdict(x){
   }
   if(x.r==='edicao')return{as:'talvez',g,say:'≈ Você tem outra edição',why:names};
   if(x.r==='nao')return{as:'nao',say:'Não encontrei'};
-  const why={parecido:`Há um nome parecido na biblioteca: ${names}.`,licenca:'A Steam deste PC conhece uma licença dele, mas o jogo ainda não apareceu na biblioteca.',pacote:'É um pacote. Abra-o na loja e copie os jogos dele.',outro:`É ${KIND[x.tipo]||'outro tipo de produto'}, e o app só acompanha jogos.`};
+  const why={parecido:`Há um nome parecido na biblioteca: ${L.map(g=>g.n+(g.y?` (${g.y})`:'')).join(', ')}.`,licenca:'A Steam deste PC conhece uma licença dele, mas o jogo ainda não apareceu na biblioteca.',pacote:'É um pacote. Abra-o na loja e copie os jogos dele.',outro:`É ${KIND[x.tipo]||'outro tipo de produto'}, e o app só acompanha jogos.`};
   return{as:'talvez',g:x.r==='parecido'?g:null,say:'? Não sei',why:why[x.r]};
 }
 const dur=(t,no)=>t?[t.main&&`campanha de ${fmtH(t.main)}`,t.full&&`${fmtH(t.full)} para 100%`].filter(Boolean).join(', ')||no:no;
@@ -604,8 +608,9 @@ $('#temgo').onclick=()=>{askOpen();if($('#temq').value.trim())askBox()}; // the 
 $('#temend').onclick=()=>$('#tem').close();
 $('#temform').onsubmit=e=>{e.preventDefault();askBox()};
 document.addEventListener('paste',e=>{
-  const box=$('#temq'),here=e.target===box;
-  if(!here&&(e.target.closest?.('input,select,textarea')||document.querySelector('dialog[open]:not(#tem)')))return;
+  const box=$('#temq'),focus=document.activeElement,here=focus===box;
+  // só um campo de texto fica com o que foi colado: um filtro ou uma caixa de seleção em foco não atrapalha
+  if(!here&&(focus?.matches('textarea,input:not([type=checkbox])')||document.querySelector('dialog[open]:not(#tem)')))return;
   const data=e.clipboardData,text=data.getData('text/plain');
   const page=new DOMParser().parseFromString(data.getData('text/html'),'text/html');
   const items=Compras.fromLinks([...page.querySelectorAll('a[href]')].map(a=>({href:a.getAttribute('href'),text:a.textContent})));
@@ -615,14 +620,13 @@ document.addEventListener('paste',e=>{
     $('#temmsg').textContent='Isso é uma imagem, e o app só lê texto e links. Na loja, selecione os jogos com o mouse e copie com Ctrl+C.';
     return;
   }
+  const v=here?box.value:'',a=box.selectionStart,b=box.selectionEnd;
+  Compras.remember(pasted,items,v.slice(0,a)+'\n'+v.slice(b));
   if(here&&!items.length){setTimeout(askBox);return} // plain text goes into the box by itself
   e.preventDefault();
-  for(const x of items)pasted.set(x.nome,x);
   const lines=items.length?items.map(x=>x.nome).join('\n'):text.trim();
-  if(here){
-    const [a,b]=[box.selectionStart,box.selectionEnd],v=box.value;
-    box.setRangeText((a&&v[a-1]!=='\n'?'\n':'')+lines+(b<v.length&&v[b]!=='\n'?'\n':''),a,b,'end');
-  }else{box.value=lines;askOpen()}
+  if(here)box.setRangeText((a&&v[a-1]!=='\n'?'\n':'')+lines+(b<v.length&&v[b]!=='\n'?'\n':''),a,b,'end');
+  else{box.value=lines;askOpen()}
   askBox();
 });
 $('#temlist').onclick=async e=>{
@@ -748,6 +752,7 @@ let shown='';
 const show=(d,calm)=>{
   const key=JSON.stringify([d.styles,d.games]);
   if(key!==shown){shown=key;d.updated=day(d);E.load(d,calm)}else $('#upd').textContent=day(d);
+  E.newCovers(); // a cover can reach the disk after its game
 };
 // De quando são os dados da Steam. Refeito de tempos em tempos: com o app aberto, "hoje" vira "ontem"
 let told; // o que a linha de status diz depois de atualizar
