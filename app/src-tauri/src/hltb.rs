@@ -6,6 +6,7 @@
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::sync::LazyLock;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 const BASE: &str = "https://howlongtobeat.com/";
@@ -181,11 +182,13 @@ impl Client {
 /// Edition words dropped before searching ("Game of the Year Edition", "Remastered"...).
 pub fn clean(n: &str) -> String {
     let n: String = n.chars().filter(|c| !matches!(c, '™' | '®' | '©')).collect();
-    let strip = Regex::new(
-        r"(?i)\s*[-:–—]?\s*\(?(game of the year|goty|definitive|complete|enhanced|remastered|director['’]?s cut|anniversary|deluxe|ultimate|gold|special|collector'?s|legendary|premium|standard)( edition)?\)?\s*$",
-    )
-    .unwrap();
-    strip.replace(&n, "").trim().to_string()
+    static EDITION: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(
+            r"(?i)\s*[-:–—]?\s*\(?(game of the year|goty|definitive|complete|enhanced|remastered|director['’]?s cut|anniversary|deluxe|ultimate|gold|special|collector'?s|legendary|premium|standard)( edition)?\)?\s*$",
+        )
+        .unwrap()
+    });
+    EDITION.replace(&n, "").trim().to_string()
 }
 
 /// What to search for, in order: the name as typed, then without edition words and symbols.

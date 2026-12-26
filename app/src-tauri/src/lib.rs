@@ -1,13 +1,15 @@
+mod arrivals;
 mod classify;
 mod hltb;
 mod marks;
+mod owned;
 mod steam;
 
 use marks::{Mark, Marks, Shelf, Time};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::{BTreeMap, HashMap};
-use std::path::PathBuf;
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -59,6 +61,15 @@ fn load_games(app: AppHandle) -> Result<Value, String> {
     Ok(std::fs::read(&p).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or(Value::Null))
 }
 
+/// The library as it was last saved: just the number and the name of each game.
+fn saved(dir: &Path) -> Vec<owned::Owned> {
+    #[derive(Deserialize, Default)]
+    struct Saved {
+        games: Vec<owned::Owned>,
+    }
+    read_json::<Saved>(&dir.join("games.json")).games
+}
+
 /// Steam's public list of tag names (cached).
 async fn tag_names(dir: &PathBuf) -> Result<HashMap<i64, String>, String> {
     let p = dir.join("tags.json");
@@ -76,32 +87,65 @@ async fn tag_names(dir: &PathBuf) -> Result<HashMap<i64, String>, String> {
 }
 
 /// Re-reads the Steam cache, looks up HowLongToBeat for games without a time yet, and rebuilds games.json.
+/// `alone`: it started because Steam wrote something, and not because the user asked.
 #[tauri::command]
-async fn refresh(app: AppHandle, busy: State<'_, Busy>) -> Result<Value, String> {
+async fn refresh(app: AppHandle, busy: State<'_, Busy>, alone: bool) -> Result<Value, String> {
     if busy.0.swap(true, Ordering::SeqCst) {
         return Err("Uma atualização já está em andamento.".into());
     }
-    let out = run_refresh(&app).await;
+    let out = run_refresh(&app, alone).await;
     busy.0.store(false, Ordering::SeqCst);
     out
 }
 
-async fn run_refresh(app: &AppHandle) -> Result<Value, String> {
+type Times = BTreeMap<String, Option<hltb::Entry>>;
+
+/// The games that need a search on HowLongToBeat. One that failed is tried again when the app opens
+/// and when the user asks for a refresh. One that starts by itself (`alone`) leaves it be and only
+/// searches the games that were not there `before`: Steam may write often, and the site is not ours.
+fn to_search<'a>(games: &'a [steam::Game], times: &Times, before: &HashSet<u32>, alone: bool) -> Vec<&'a steam::Game> {
+    let failed = |g: &steam::Game| before.contains(&g.id);
+    games.iter().filter(|g| !times.contains_key(&g.id.to_string()) && !(alone && failed(g))).collect()
+}
+
+async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
     let dir = data_dir(app)?;
     say(app, "Lendo o cache da Steam", 0, 0);
     let tags = tag_names(&dir).await?;
-    let games = tauri::async_runtime::spawn_blocking(move || {
+    let (games, steam_ts) = tauri::async_runtime::spawn_blocking(move || {
         let s = steam::steam_path()?;
-        steam::read_library(&s, &tags)
+        // taken first: what Steam writes in the meantime is not in this reading
+        let ts = steam::licenses_time(&s);
+        steam::read_library(&s, &tags).map(|games| (games, ts))
     })
     .await
     .map_err(|e| e.to_string())??;
+    let before: HashSet<u32> = saved(&dir).iter().map(|g| g.i).collect();
+    let seen = arrivals::update(&dir, before.iter().copied(), games.iter().map(|g| g.id), now() as u64)?;
+
+    let out = dir.join("games.json");
+    let build = |cache: &Times| {
+        let rows: Vec<_> = games
+            .iter()
+            .map(|g| {
+                let time = cache.get(&g.id.to_string()).and_then(|e| e.as_ref());
+                classify::row(g, time, seen.get(&g.id).copied())
+            })
+            .collect();
+        json!({ "styles": classify::styles_json(), "updated_ts": now(), "steam_ts": steam_ts, "games": rows })
+    };
 
     let cache_path = dir.join("hltb.json");
-    let mut cache: BTreeMap<String, Option<hltb::Entry>> = read_json(&cache_path);
+    let mut cache: Times = read_json(&cache_path);
     cache.retain(|_, v| !v.as_ref().is_some_and(|e| e.error == Some(true)));
-    let todo: Vec<&steam::Game> = games.iter().filter(|g| !cache.contains_key(&g.id.to_string())).collect();
+    let todo = to_search(&games, &cache, &before, alone);
     if !todo.is_empty() {
+        // The search can take long, so the new games show up before it, still without a time. Not on
+        // the very first run: without any time there would be little to see.
+        if out.exists() {
+            write_json(&out, &build(&cache))?;
+            let _ = app.emit("biblioteca", ());
+        }
         let mut client = hltb::Client::new()?;
         let total = todo.len();
         for (n, g) in todo.iter().enumerate() {
@@ -139,14 +183,38 @@ async fn run_refresh(app: &AppHandle) -> Result<Value, String> {
     }
 
     say(app, "Gerando os dados", 0, 0);
-    let rows: Vec<_> = games
-        .iter()
-        .map(|g| classify::row(g, cache.get(&g.id.to_string()).and_then(|e| e.as_ref())))
-        .collect();
-    let ts = SystemTime::now().duration_since(UNIX_EPOCH).unwrap().as_secs();
-    let data = json!({ "styles": classify::styles_json(), "updated_ts": ts, "games": rows });
-    write_json(&dir.join("games.json"), &data)?;
+    let data = build(&cache);
+    write_json(&out, &data)?;
     Ok(data)
+}
+
+/// Changes whenever Steam writes something that a refresh would read.
+#[tauri::command]
+async fn steam_stamp() -> Result<String, String> {
+    Ok(steam::stamp(&steam::steam_path()?))
+}
+
+/// "Já tenho?": one answer for each pasted game, in the same order.
+#[tauri::command]
+async fn check_owned(app: AppHandle, itens: Vec<owned::Asked>) -> Result<Vec<owned::Answer>, String> {
+    let library = saved(&data_dir(&app)?);
+    if library.is_empty() {
+        return Err("a sua biblioteca ainda está sendo lida pela primeira vez".into());
+    }
+    let work = move || {
+        let ids = owned::missing(&itens, &library);
+        // Steam's files take a second to read: only when some game is not in the library
+        let outside = if ids.is_empty() { HashMap::new() } else { steam::outside(&steam::steam_path()?, &ids)? };
+        Ok(owned::check(&itens, &library, &outside))
+    };
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
+}
+
+/// The picture of a game that Steam keeps on this PC; empty when there is none.
+#[tauri::command]
+async fn cover(id: u32) -> Result<tauri::ipc::Response, String> {
+    let file = steam::cover(&steam::steam_path()?, id);
+    Ok(tauri::ipc::Response::new(file.and_then(|p| std::fs::read(p).ok()).unwrap_or_default()))
 }
 
 /// Opens the game in the Steam client.
@@ -223,6 +291,23 @@ fn set_time(app: AppHandle, lock: State<'_, MarksLock>, id: u32, time: Option<Ti
 /// Searches HowLongToBeat for the user to pick the right game.
 #[tauri::command]
 async fn search_times(busy: State<'_, Busy>, searcher: State<'_, Searcher>, name: String) -> Result<Vec<hltb::Found>, String> {
+    let some = |rs: &[Value]| Some(hltb::found(rs)).filter(|f| !f.is_empty());
+    Ok(search(busy, searcher, &name, some).await?.unwrap_or_default())
+}
+
+/// How long a game outside the library takes: the closest match on HowLongToBeat, or none.
+#[tauri::command]
+async fn time_of(busy: State<'_, Busy>, searcher: State<'_, Searcher>, name: String) -> Result<Option<hltb::Entry>, String> {
+    search(busy, searcher, &name, |rs| hltb::pick(rs, &name, None)).await
+}
+
+/// Tries each way of writing the name until `read` finds something useful in the results.
+async fn search<T>(
+    busy: State<'_, Busy>,
+    searcher: State<'_, Searcher>,
+    name: &str,
+    read: impl Fn(&[Value]) -> Option<T>,
+) -> Result<Option<T>, String> {
     if busy.0.load(Ordering::SeqCst) {
         return Err("espere a atualização da biblioteca terminar".into());
     }
@@ -231,25 +316,25 @@ async fn search_times(busy: State<'_, Busy>, searcher: State<'_, Searcher>, name
         *held = Some(hltb::Client::new()?);
     }
     let client = held.as_mut().ok_or("sem cliente de busca")?;
-    for (n, query) in hltb::queries(&name).iter().enumerate() {
+    for (n, query) in hltb::queries(name).iter().enumerate() {
         if n > 0 {
             tokio::time::sleep(Duration::from_millis(700)).await;
         }
-        let found = search_once(client, query).await?;
-        if !found.is_empty() {
+        let found = read(&search_once(client, query).await?);
+        if found.is_some() {
             return Ok(found);
         }
     }
-    Ok(Vec::new())
+    Ok(None)
 }
 
-async fn search_once(client: &mut hltb::Client, query: &str) -> Result<Vec<hltb::Found>, String> {
+async fn search_once(client: &mut hltb::Client, query: &str) -> Result<Vec<Value>, String> {
     let mut last = String::new();
     // the first failure may be just an expired token
     for wait in [0, 2] {
         tokio::time::sleep(Duration::from_secs(wait)).await;
         match client.search(query).await {
-            Ok(rs) => return Ok(hltb::found(&rs)),
+            Ok(rs) => return Ok(rs),
             Err(hltb::SearchError::Retry(e) | hltb::SearchError::Fatal(e)) => last = e,
         }
     }
@@ -365,6 +450,10 @@ pub fn run() {
             get_times,
             set_time,
             search_times,
+            time_of,
+            steam_stamp,
+            check_owned,
+            cover,
             backup_dir,
             choose_backup_dir,
             stop_backup,
@@ -375,4 +464,20 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("erro ao iniciar o app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_refresh_by_itself_only_searches_the_games_that_just_arrived() {
+        let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let games = [game(10), game(20), game(30)];
+        let times = Times::from([("10".into(), None)]); // searched, and the site doesn't have it
+        let before = HashSet::from([10, 20]); // the search for 20 failed, and 30 has just arrived
+        let ids = |alone| to_search(&games, &times, &before, alone).iter().map(|g| g.id).collect::<Vec<_>>();
+        assert_eq!(ids(false), [20, 30]);
+        assert_eq!(ids(true), [30]);
+    }
 }
