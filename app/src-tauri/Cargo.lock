@@ -770,7 +770,7 @@ dependencies = [
 
 [[package]]
 name = "estante-steam"
-version = "0.6.3"
+version = "0.6.4"
 dependencies = [
  "chrono",
  "open",

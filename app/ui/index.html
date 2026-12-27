@@ -119,28 +119,57 @@ canvas{display:block;width:100%;height:clamp(360px,52vh,560px)}
 .mc{font:700 17px "Barlow Condensed";padding:2px 7px;border-radius:5px;color:#0e1923}
 .tags{display:flex;flex-wrap:wrap;gap:4px}
 .tags span{font-size:13px;background:#0e1923;border:1px solid var(--line);border-radius:5px;padding:1px 7px;color:var(--mute)}
-.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-top:18px}
+.filters{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
+.filters :is(input,select){width:100%;background:var(--bg)}
+.busca{grid-column:span 2}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 textarea{resize:vertical;line-height:1.4}
 input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
 .bar2{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin:16px 0 8px;color:var(--mute)}
 .btn{font:600 15px Barlow;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
 .btn:disabled{opacity:.4;cursor:default}
-.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse}
-th{font-weight:600;color:var(--mute);font-size:13px;text-align:left;padding:8px;border-bottom:1px solid var(--line)}
-td{padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-td.n{text-align:right;white-space:nowrap}
-th.n{text-align:right}
-td a{color:var(--ink);font-weight:600;text-decoration:none}
-td a:hover{color:var(--blue)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.games{overflow:hidden;width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.games th{font-weight:600;color:var(--mute);font-size:13px;text-align:left;padding:12px 10px}
+.games td{padding:14px 10px;border-top:1px solid var(--line);vertical-align:middle}
+.games :is(th,td):first-child{padding-left:16px}
+.games :is(th,td):last-child{padding-right:16px}
+.games tbody tr:hover{background:#1a2c3d}
+.games .n{text-align:right;white-space:nowrap}
+.games .onde{white-space:normal}
+.games .vazio{text-align:center;color:var(--mute);padding:36px 16px}
+.jogo>div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center}
+.jogo>div>div{display:grid;gap:5px}
+.jogo a{color:var(--ink);font-weight:600;font-size:17px;line-height:1.25;text-decoration:none}
+.jogo a:hover{color:var(--blue)}
+.jogo .capa{font-size:18px}
+.games .seu{padding-left:22px}
+.seu>div{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;width:250px}
+.seu select{width:100%;min-height:38px;padding:4px 8px;font-size:14px;background:var(--bg)}
+.seu select:first-child{grid-column:1/-1}
+.acao>div{display:grid;gap:4px;justify-items:center;width:max-content;margin-left:auto}
+.acao .play{margin:0;min-height:38px;padding:6px 14px}
 .sdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
 .dim{color:var(--mute)}
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer p{max-width:80ch}
-@media(max-width:600px){.srow{grid-template-columns:minmax(0,1fr) 3.5em 4.5em}.srow .bar{grid-column:1/-1;order:5}table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--mute);font-size:13px}.stack td:empty{display:none}}
+@media(max-width:600px){.srow{grid-template-columns:minmax(0,1fr) 3.5em 4.5em}.srow .bar{grid-column:1/-1;order:5}}
+@media(max-width:1180px){
+.filters{grid-template-columns:1fr 1fr}
+.games,.games tbody{display:block}
+.games thead{display:none}
+.games tr{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 10px;padding:16px;border-top:1px solid var(--line)}
+.games tr:first-child{border-top:0}
+.games td,.games td:is(:first-child,:last-child,.seu){padding:0;border:0}
+.games .n{text-align:left}
+.games .n::before{content:attr(data-l);display:block;color:var(--mute);font-size:13px}
+.jogo,.games .vazio{grid-column:1/-1}
+.seu,.acao{grid-column:span 2;align-self:start}
+.seu>div{width:auto}
+.acao>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 14px;width:auto}
+}
+@media(max-width:600px){.seu,.acao{grid-column:1/-1}.acao>div{justify-content:flex-start}}
 </style>
-<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
 </head>
 <body>
 <nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
@@ -217,7 +246,7 @@ footer p{max-width:80ch}
 
 <section class="band" id="proximos"><div class="wrap">
   <h2>Mais sugestões</h2>
-  <p class="lead" id="picklead">Jogos que você ainda não jogou, começando pelos marcados como “Quero jogar”. Respeita o estilo e os filtros escolhidos; “Não me interessa” tira o jogo daqui.</p>
+  <p class="lead" id="picklead">Jogos que você ainda não jogou, começando pelos marcados como “Quero jogar”. Respeita o estilo escolhido no mapa ou em Estilos; “Não me interessa” tira o jogo daqui.</p>
   <div class="chips" id="pickmode"></div>
   <div class="picks" id="picks"></div>
 </div></section>
@@ -225,7 +254,7 @@ footer p{max-width:80ch}
 <section class="band" id="lista" style="background:#0b141c"><div class="wrap">
   <h2>Lista completa</h2>
   <div class="filters">
-    <label>Buscar<input id="q" type="search" placeholder="Nome do jogo"></label>
+    <label class="busca">Buscar<input id="q" type="search" placeholder="Nome do jogo"></label>
     <label>Estilo<select id="fs"></select></label>
     <label>Mecânica<select id="fm"></select></label>
     <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option><option value="fixed">Corrigida por mim</option></select></label>
@@ -234,7 +263,7 @@ footer p{max-width:80ch}
     <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="d">Adicionados recentemente</option><option value="y">Lançados recentemente</option><option value="n">Nome</option></select></label>
   </div>
   <div class="bar2"><span id="count"></span><button class="btn" id="reset" type="button">Limpar filtros</button></div>
-  <div class="scroll"><table class="stack"><thead><tr><th>Jogo</th><th>Estilo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <table class="games"><thead><tr><th>Jogo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th><th class="seu">Seu status</th><th><span class="sr">Ações</span></th></tr></thead><tbody id="rows"></tbody></table>
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
 </div></section>
 
@@ -259,7 +288,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const PAL=['#ff6b4a','#f28c28','#ffd166','#c9e265','#66d17a','#2ec4b6','#4cc9f0','#66c0f4','#4895ef','#7b8cff','#b28dff','#e07be0','#ff7aa8','#d4a373','#a3b18a','#90e0ef','#ffb4a2','#e9c46a','#8ecae6','#cdb4db','#b8c0ff'];
 const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace('.',','):Math.round(h))+' h';
 const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
-const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos'};
+const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos',lstyle:-1};
 let S=[],G=[],pts=[];
 const E=window.estante={canPlay:false,play:null};
 const M=E.marks=new Map(); // id -> {status, onde, nota}
@@ -271,20 +300,23 @@ const pl=g=>Escolha.played(g,M);
 const open=g=>Escolha.candidate(g,M); // still to be played
 const skip=g=>stOf(g)==='ignorar';
 const F=E.times=new Map(); // id -> {nome, h, hp, hf} corrigidos
-const NOFILTER={style:-1,mech:'',q:'',hr:'',min:0,played:'',page:0};
-const kept=new Set(); // just changed here: stay on screen until the filters change
+// Os filtros da lista completa, que valem só para ela. `style`, do mapa e dos estilos, vale para o app inteiro
+const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',page:0};
+// just changed here: they stay on screen, in the suggestions and in the list, until the filters of each change
+const kept=new Set(),keptL=new Set();
+const keep=id=>{kept.add(id);keptL.add(id)};
 const WHERE=['Fora da Steam','PS5','PS4','PS3 ou anterior','Xbox','Nintendo','Celular','Antes de ter Steam','Outro'];
-try{Object.assign(st,JSON.parse(localStorage.getItem('estante')||'{}'),{page:0})}catch(e){}
+try{const old=JSON.parse(localStorage.getItem('estante')||'{}');Object.assign(st,{lstyle:old.style??-1},old,{page:0})}catch(e){}
 const save=()=>{try{localStorage.setItem('estante',JSON.stringify(st))}catch(e){}};
 
-function pass(g,skip){
-  if(st.style>=0&&g.s!==st.style)return false;
-  if(skip==='style')return true;
+const inStyle=g=>st.style<0||g.s===st.style;
+function pass(g){
+  if(st.lstyle>=0&&g.s!==st.lstyle)return false;
   if(st.mech&&!g.m.includes(st.mech)&&!g.w.includes(st.mech))return false;
   if(st.q&&!g.n.toLowerCase().includes(st.q.toLowerCase()))return false;
-  if(st.hr==='none'){if(g.h&&!kept.has(g.i))return false}else if(st.hr==='fixed'){if(!F.has(g.i)&&!kept.has(g.i))return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
+  if(st.hr==='none'){if(g.h&&!keptL.has(g.i))return false}else if(st.hr==='fixed'){if(!F.has(g.i)&&!keptL.has(g.i))return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
   if(st.min===-1){if(g.mc)return false}else if(st.min&&!(g.mc>=st.min))return false;
-  if(st.played&&!kept.has(g.i)){
+  if(st.played&&!keptL.has(g.i)){
     if(st.played==='0'&&(pl(g)||skip(g)))return false;
     if(st.played==='1'&&!pl(g))return false;
     if(st.played.startsWith('s:')&&stOf(g)!==st.played.slice(2))return false;
@@ -328,11 +360,9 @@ function draw(){
   c.textAlign='right';c.fillText('Longos e fracos',W-R-8,y(38));
   c.strokeStyle='#ff6b4a66';c.setLineDash([4,4]);c.beginPath();c.moveTo(x(12),T);c.lineTo(x(12),H-B);c.moveTo(L,y(85));c.lineTo(W-R,y(85));c.stroke();c.setLineDash([]);
   pts=[];
-  const list=G.filter(g=>g.mc&&g.h&&pass(g,'style')||(g.mc&&g.h&&st.style<0&&false));
   const all=G.filter(g=>g.mc&&g.h);
-  const on=new Set(G.filter(g=>g.mc&&g.h&&pass(g)).map(g=>g.i));
   for(const g of all){
-    const px=x(g.h)+((g.i%7)-3)*0.6,py=y(g.mc)+((g.i%5)-2)*0.6,a=on.has(g.i);
+    const px=x(g.h)+((g.i%7)-3)*0.6,py=y(g.mc)+((g.i%5)-2)*0.6,a=inStyle(g);
     if(a)pts.push([px,py,g]);
     c.globalAlpha=a?0.9:0.08;c.fillStyle=PAL[g.s];
     c.beginPath();c.arc(px,py,a?4:3,0,7);c.fill();
@@ -348,7 +378,7 @@ cv.addEventListener('mousemove',e=>{const p=near(e);if(!p){tip.style.display='no
   tip.innerHTML=`<b>${esc(g.n)}</b>${esc(S[g.s][1])}<br>Metacritic ${g.mc} · campanha ${fmtH(g.h)}${g.hf?' · 100% '+fmtH(g.hf):''}${g.p?'<br>Você jogou '+fmtH(g.p):''}${M.has(g.i)?'<br>'+esc(mine(g)):''}`;
   tip.style.display='block';const cw=cv.parentNode.clientWidth;tip.style.left=Math.min(p[0]+18,cw-270)+'px';tip.style.top=(p[1]+16)+'px'});
 cv.addEventListener('mouseleave',()=>tip.style.display='none');
-cv.addEventListener('click',e=>{const p=near(e);if(!p)return;st.q=p[2].n;$('#q').value=st.q;st.page=0;render();$('#lista').scrollIntoView({behavior:'smooth'})});
+cv.addEventListener('click',e=>{const p=near(e);if(!p)return;listOnly({q:p[2].n});$('#lista').scrollIntoView({behavior:'smooth'})});
 
 // "Narrativa e aventura" -> "narrativa e aventura", mas RPG e JRPG ficam como são
 const low=t=>/^[^ ]?[A-Z]{2}/.test(t)?t:t[0].toLowerCase()+t.slice(1);
@@ -366,7 +396,7 @@ let onPicks=[]; // as sugestões na tela
 // same: a biblioteca mudou sozinha, então ficam as mesmas sugestões
 function picks(same){
   $('#pickmode').innerHTML=MODES.map(m=>`<button class="chip" data-m="${m[0]}" aria-pressed="${st.pick===m[0]}">${m[1]}</button>`).join('');
-  let L=G.filter(g=>(kept.has(g.i)||open(g))&&pass(g));
+  let L=G.filter(g=>(kept.has(g.i)||open(g))&&inStyle(g));
   if(same)L=onPicks.map(id=>G.find(g=>g.i===id)).filter(Boolean);
   else if(st.pick==='curtos')L=L.filter(g=>g.mc&&g.h&&g.h<=12).sort((a,b)=>b.mc-a.mc||a.h-b.h);
   else if(st.pick==='medios')L=L.filter(g=>g.mc&&g.h>12&&g.h<=40).sort((a,b)=>b.mc-a.mc);
@@ -375,7 +405,7 @@ function picks(same){
   const want=g=>stOf(g)==='quero'?0:1;
   if(!same)L=L.sort((a,b)=>want(a)-want(b)).slice(0,12);
   onPicks=L.map(g=>g.i);
-  $('#picks').innerHTML=L.length?L.map(g=>card(g)).join(''):'<p class="dim">Nenhum jogo não jogado combina com esses filtros.</p>';
+  $('#picks').innerHTML=L.length?L.map(g=>card(g)).join(''):'<p class="dim">Nenhum jogo não jogado deste estilo combina com essa opção.</p>';
 }
 const kindYear=g=>`<div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>`;
 function card(g,why){
@@ -389,15 +419,17 @@ const PER=50;
 const opts=(list,cur)=>list.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(t)}</option>`).join('');
 const NOTAS=[['','Sem nota'],...Array.from({length:11},(_,i)=>[10-i,'Nota '+(10-i)])];
 const mine=g=>{const m=M.get(g.i);return m?[SNAME[m.status],PLAYED.has(m.status)&&m.onde,PLAYED.has(m.status)&&m.nota!=null&&'nota '+m.nota].filter(Boolean).join(' · '):''};
-function markBox(g){
+function statusBox(g){
   const m=M.get(g.i)||{},id=g.i,n=esc(g.n);
   let h=`<select data-k="status" data-g="${id}" aria-label="Status de ${n}">${opts([['','Sem status'],...STATUS],m.status||'')}</select>`;
   if(PLAYED.has(m.status)){
     const w=[['','Na Steam'],...WHERE.map(x=>[x,x])];if(m.onde&&!WHERE.includes(m.onde))w.push([m.onde,m.onde]);
     h+=`<select data-k="onde" data-g="${id}" aria-label="Onde jogou ${n}">${opts(w,m.onde||'')}</select><select data-k="nota" data-g="${id}" aria-label="Sua nota para ${n}">${opts(NOTAS,m.nota??'')}</select>`;
   }
-  return `<div class="mk">${h}<button class="link" type="button" data-f="${id}" aria-label="Corrigir a duração de ${n}">Corrigir duração</button></div>`;
+  return h;
 }
+const fixBtn=g=>`<button class="link" type="button" data-f="${g.i}" aria-label="Corrigir a duração de ${esc(g.n)}">Corrigir duração</button>`;
+const markBox=g=>`<div class="mk">${statusBox(g)}${fixBtn(g)}</div>`;
 function change(id,k,v){
   const g=G.find(x=>x.i===id),old=M.get(id),m={...(old||{})};
   if(k==='status'){
@@ -406,7 +438,7 @@ function change(id,k,v){
     if(['joguei','zerei','abandonei'].includes(v)&&!m.onde&&!(g&&g.p>0)&&!(old&&PLAYED.has(old.status)))m.onde=WHERE[0];
   }else if(k==='onde')m.onde=v||null;
   else m.nota=v===''?null:+v;
-  kept.add(id);commit(id,m.status?m:null);
+  keep(id);commit(id,m.status?m:null);
 }
 function commit(id,now){
   const old=M.get(id);
@@ -423,6 +455,13 @@ function sameFocus(redraw){
   if(q)document.querySelector(q)?.focus({preventScroll:true});
 }
 const playBtn=g=>E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
+function row(g){
+  const score=g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—';
+  const time=g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):'<span class="dim">nunca</span>';
+  return `<tr><td class="jogo"><div>${coverBox(g.i,g.n,g.s)}<div>${storeLink(g.i,g.n)}${kindYear(g)}<div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div></div></div></td>
+    <td class="n" data-l="Metacritic">${score}</td><td class="n" data-l="Campanha">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n" data-l="Completo">${g.hf?fmtH(g.hf):'—'}</td><td class="n onde" data-l="Você jogou">${time}</td>
+    <td class="seu"><div>${statusBox(g)}</div></td><td class="acao"><div>${playBtn(g)}${fixBtn(g)}</div></td></tr>`;
+}
 function list(){
   const val=g=>g.mc&&g.h?g.mc/Math.log2(g.h+2):-1;
   const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,d:(a,b)=>(b.d||0)-(a.d||0)||(b.mc||0)-(a.mc||0),nota:(a,b)=>(M.get(b.i)?.nota??-1)-(M.get(a.i)?.nota??-1)||(b.mc||0)-(a.mc||0),y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
@@ -431,10 +470,14 @@ function list(){
   $('#count').textContent=`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo':'jogos'}`;
   $('#pageinfo').textContent=`Página ${st.page+1} de ${pages}`;
   $('#prev').disabled=st.page===0;$('#next').disabled=st.page>=pages-1;
-  $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(g=>`<tr><td><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a>${g.y?' <span class="dim">'+g.y+'</span>':''}<div class="tags" style="margin-top:4px">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${playBtn(g)}${markBox(g)}</td><td><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</td><td class="n">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—'}</td><td class="n">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n">${g.hf?fmtH(g.hf):'—'}</td><td class="n">${g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):'<span class="dim">nunca</span>'}</td></tr>`).join('');
+  // as capas que já estão na tela passam para as linhas novas, sem piscar
+  const had=new Map([...$('#rows').querySelectorAll('[data-capa]')].map(x=>[x.dataset.capa,x]));
+  $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(row).join('')||'<tr><td class="vazio" colspan="7">Nenhum jogo combina com esses filtros.</td></tr>';
+  for(const x of $('#rows').querySelectorAll('[data-capa]'))had.has(x.dataset.capa)&&x.replaceWith(had.get(x.dataset.capa));
+  coversIn($('#rows'),true);
 }
 
-function render(same){save();legend();draw();novosDraw();hojeDraw();picks(same);list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.style}
+function render(same){save();legend();draw();novosDraw();hojeDraw();picks(same);list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.lstyle}
 // Durações corrigidas: valem no lugar da automática, que continua guardada em g.auto
 function applyTimes(){
   for(const g of G){
@@ -481,14 +524,14 @@ async function fixSave(t){
   try{
     const warn=await E.saveTime(g.i,t);
     if(t)F.set(g.i,t);else F.delete(g.i);
-    kept.add(g.i);E.refreshTimes();
+    keep(g.i);E.refreshTimes();
     if(fixing!==g)return;
     const said='Salvo.'+(warn?' Mas a cópia de segurança falhou: '+warn:'');
     if(comp&&t){compMove(1);if(warn)$('#compmsg').textContent=said;return}
     fixShow();$('#fixmsg').textContent=said;
   }catch(e){if(fixing===g)$('#fixmsg').textContent='Não consegui salvar: '+e}
 }
-let results=[];
+let results=[],fixFrom=''; // onde estava o botão que abriu a janela: o foco volta para lá
 $('#fixform').onsubmit=async e=>{
   e.preventDefault();
   const n=++asked;$('#fixgo').disabled=true;$('#fixmsg').textContent='Procurando…';$('#fixlist').innerHTML='';
@@ -510,18 +553,20 @@ $('#fixman').onsubmit=e=>{
 $('#fixnone').onclick=()=>fixSave({nome:null,h:null,hp:null,hf:null});
 $('#fixauto').onclick=()=>fixSave(null);
 $('#fixend').onclick=()=>$('#fix').close();
-$('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(comp){comp=null;hojePick();hojeDraw();$('#compgo').focus({preventScroll:true});return}if(g)document.querySelector(`[data-f="${g.i}"]`)?.focus({preventScroll:true})});
+$('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(comp){comp=null;hojePick();hojeDraw();$('#compgo').focus({preventScroll:true});return}if(g)document.querySelector(`${fixFrom} [data-f="${g.i}"]`)?.focus({preventScroll:true})});
 
 // Capas que a Steam já guardou neste PC. O lugar da imagem fica reservado, com as iniciais, até ela chegar.
 const covers=new Map(); // id -> endereço da imagem
 const taken=new WeakSet(); // as caixas que já têm a capa, ou estão à espera dela
 const coverBox=(id,name,style)=>`<span class="capa"${id?` data-capa="${id}"`:''} aria-hidden="true" style="--c:${PAL[style]||'#66c0f4'}">${esc((name.match(/[\p{L}\p{N}]+/gu)||[]).slice(0,2).map(w=>w[0].toUpperCase()).join(''))}</span>`;
-async function coversIn(box){
+const none=new Set(); // sem capa neste PC da última vez
+// once: não procura de novo as que faltaram. A lista é refeita a cada letra da busca
+async function coversIn(box,once){
   for(const el of box.querySelectorAll('[data-capa]')){
     const id=+el.dataset.capa;
-    if(taken.has(el))continue;
+    if(taken.has(el)||!el.isConnected||once&&none.has(id))continue; // a lista pode ter mudado no meio
     taken.add(el);
-    if(!covers.has(id)){const src=await E.cover?.(id).catch(()=>'');if(src)covers.set(id,src)}
+    if(!covers.has(id)){const src=await E.cover?.(id).catch(()=>'');if(src)covers.set(id,src);else none.add(id)}
     if(!covers.has(id)||!el.isConnected){taken.delete(el);continue}
     const im=new Image();im.alt='';
     im.onload=()=>{if(im.naturalWidth>im.naturalHeight)im.className='wide';el.replaceChildren(im)};
@@ -548,7 +593,7 @@ function novosDraw(){
   if(html===onNew)return;
   onNew=html;$('#novosp').innerHTML=html;coversIn($('#novosp'));
 }
-E.newCovers=()=>coversIn($('#novosp'));
+E.newCovers=()=>{coversIn($('#novosp'));coversIn($('#rows'))};
 $('#novosp').onclick=e=>{
   const b=e.target.closest('[data-novo]');if(!b)return;
   const g=G.find(x=>x.i===+b.dataset.novo),k=b.dataset.como;
@@ -563,7 +608,7 @@ $('#novosoff').onclick=()=>{
   save();novosDraw();
 };
 $('#novosundo').onclick=()=>{const u=undo;undo=null;u.back();$(u.at)?.focus({preventScroll:true})};
-$('#novosmore').onclick=()=>{kept.clear();Object.assign(st,NOFILTER,{sort:'d'});sync();render();$('#lista').scrollIntoView({behavior:'smooth'})};
+$('#novosmore').onclick=()=>{listOnly({sort:'d'});$('#lista').scrollIntoView({behavior:'smooth'})};
 
 // Já tenho?: confere na biblioteca o que foi copiado da loja
 const ASKMAX=100;
@@ -711,16 +756,19 @@ $('#revend').onclick=()=>$('#rev').close();
 $('#rev').addEventListener('close',()=>{hojePick();hojeDraw();$('#revgo').focus()});
 $('#rev').addEventListener('keydown',e=>{const b=REVBTN[+e.key-1];if(b&&e.target.tagName!=='SELECT'&&!e.ctrlKey&&!e.altKey&&!e.repeat){e.preventDefault();revAnswer(b[0])}});
 
-const setStyle=i=>{kept.clear();st.style=st.style===i&&i>=0?-1:i;st.page=0;render()};
-document.addEventListener('click',e=>{const fb=e.target.closest('[data-f]');if(fb){fixOpen(+fb.dataset.f);return}const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){kept.clear();st.pick=m.dataset.m;render()}});
+const setStyle=i=>{kept.clear();keptL.clear();st.lstyle=st.style=st.style===i&&i>=0?-1:i;st.page=0;render()};
+// muda só a lista: as sugestões e o mapa ficam como estão
+const relist=x=>{keptL.clear();Object.assign(st,x,{page:0});save();list()};
+const listOnly=x=>{relist({...NOFILTER,...x});sync()}; // tira os filtros da lista e deixa só `x`
+document.addEventListener('click',e=>{const fb=e.target.closest('[data-f]');if(fb){fixFrom='#'+fb.closest('[id]').id;fixOpen(+fb.dataset.f);return}const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){kept.clear();st.pick=m.dataset.m;render()}});
 document.addEventListener('change',e=>{const w=e.target.closest('[data-k]');if(w)change(+w.dataset.g,w.dataset.k,w.value)});
-const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>{kept.clear();st[k]=num?+e.target.value:e.target.value;st.page=0;render()});
-bind('#q','q');bind('#fs','style',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
+const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>relist({[k]:num?+e.target.value:e.target.value}));
+bind('#q','q');bind('#fs','lstyle',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
 $('#prev').onclick=()=>{st.page--;list();$('#lista').scrollIntoView()};
 $('#next').onclick=()=>{st.page++;list();$('#lista').scrollIntoView()};
-$('#reset').onclick=()=>{kept.clear();Object.assign(st,NOFILTER);sync();render()};
+$('#reset').onclick=()=>listOnly();
 $('#fp').insertAdjacentHTML('beforeend',STATUS.map(([k,n])=>`<option value="s:${k}">${n}</option>`).join(''));
-function sync(){$('#q').value=st.q;$('#fs').value=st.style;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fo').value=st.sort}
+function sync(){$('#q').value=st.q;$('#fs').value=st.lstyle;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fo').value=st.sort}
 
 // calm: a biblioteca mudou sozinha, e quem está olhando a tela não perde as sugestões nem o foco
 function load(d,calm){
