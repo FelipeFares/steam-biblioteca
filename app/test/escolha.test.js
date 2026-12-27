@@ -18,11 +18,12 @@ test('respeita tempo, status e nota', () => {
   assert.equal(E.choose(all, marks, 1, opts({ max: null })).picks.length, 3);
 });
 
-test('só multiplayer não entra nas sugestões por tempo, porque não tem campanha para zerar', () => {
-  const solo = game(), online = game({ h: 1.8, mp: 1 }), want = game({ h: 1.8, mp: 1 });
-  const marks = new Map([[want.i, { status: 'quero' }]]);
-  assert.deepEqual(ids(E.choose([solo, online, want], marks, 1, opts())), [solo.i]);
-  assert.equal(E.choose([solo, online, want], marks, 1, opts({ max: null })).picks.length, 3);
+test('multiplayer no HowLongToBeat não entra nas sugestões por tempo', () => {
+  // mp vem das tags da Steam e marca também jogos com campanha; mu é o tipo do jogo no site
+  const solo = game(), tagged = game({ mp: 1 }), online = game({ h: 1.8, mu: 1 }), want = game({ h: 1.8, mu: 1 });
+  const all = [solo, tagged, online, want], marks = new Map([[want.i, { status: 'quero' }]]);
+  assert.deepEqual(ids(E.choose(all, marks, 1, opts())).sort(), [solo.i, tagged.i].sort());
+  assert.ok(ids(E.choose(all, marks, 1, opts({ max: null }))).includes(want.i));
 });
 
 test('"quero jogar" vale mesmo com horas e sem nota, e vem na frente', () => {

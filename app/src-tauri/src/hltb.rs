@@ -29,6 +29,9 @@ pub struct Entry {
     pub full: Option<f64>,
     pub mp: Option<f64>,
     pub co: Option<f64>,
+    /// the site has it as a multiplayer game: its times are not how long it takes to finish
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub multi: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub error: Option<bool>,
 }
@@ -423,6 +426,7 @@ pub fn pick(results: &[Value], name: &str, year: Option<i32>) -> Option<Entry> {
         full: h("comp_100"),
         mp: h("invested_mp"),
         co: h("invested_co"),
+        multi: r["game_type"] == "multi",
         error: None,
     })
 }
@@ -624,7 +628,9 @@ mod tests {
             json!({"game_id": 1, "game_name": "Helldivers 2", "game_type": "multi", "comp_main": 114120, "release_world": 2024}),
             json!({"game_id": 2, "game_name": "Helldivers 2", "game_type": "mod", "comp_main": 3600}),
         ];
-        assert_eq!(pick(&rs, "HELLDIVERS 2", Some(2024)).unwrap().main, Some(31.7));
+        let e = pick(&rs, "HELLDIVERS 2", Some(2024)).unwrap();
+        assert_eq!((e.main, e.multi), (Some(31.7), true));
+        assert!(!pick(&[json!({"game_name": "Portal"})], "Portal", None).unwrap().multi);
         assert!(pick(&rs[1..], "HELLDIVERS 2", None).is_none());
         let f = found(&rs);
         assert_eq!((f[0].dlc, f[1].dlc), (false, true));

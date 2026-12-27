@@ -44,8 +44,8 @@
     const pool = games.filter(g => {
       if (!candidate(g, marks) || o.seen?.has(g.i)) return false;
       if (o.style >= 0 && g.s !== o.style) return false;
-      // the time of a multiplayer-only game is not how long it takes to finish
-      if (o.max && (g.mp || !(g.h && g.h <= o.max))) return false;
+      // the time that HowLongToBeat gives a multiplayer game is not how long it takes to finish
+      if (o.max && (g.mu || !(g.h && g.h <= o.max))) return false;
       return g.mc || statusOf(g, marks) === 'quero' || (o.noScore && g.st);
     }).map(g => {
       const want = statusOf(g, marks) === 'quero';
