@@ -191,13 +191,20 @@ pub fn clean(n: &str) -> String {
     EDITION.replace(&n, "").trim().to_string()
 }
 
+/// The name without its notes in brackets: "(2007)", "(RU)", "[Master Collection]". What the name
+/// starts with is no note, nor is a part of a word: "[PROTOTYPE] 2", "(Dis)assemble".
+fn without_notes(name: &str) -> String {
+    static NOTES: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(\S)(?:\s*[(\[][^)\]]*[)\]]\B)+").unwrap());
+    NOTES.replace_all(name.trim(), "$1").to_string()
+}
+
 /// The name without what Steam adds to it and HowLongToBeat doesn't have: notes in brackets,
 /// editions, remasters, expansions ("+ ..."), loose dashes and curly quotes.
 fn short(name: &str) -> String {
     static CUTS: LazyLock<Vec<Regex>> = LazyLock::new(|| {
         [
-            r"\s*[(\[][^)\]]*[)\]]\B", // "(2007)", "[Master Collection]"; "(Dis)assemble" stays
-            r"\s\+\s+[^\d\s].*$",      // "+ Re Mind"; "Pro Skater 3 + 4" stays
+            r"\s\+\s+[^\d\s].*$", // "+ Re Mind"; "Pro Skater 3 + 4" stays
+            r"(?i)[\s:,–—-]+(?:(?:steam|maximum)\s+edition|gold\s+pack)$",
             r"(?i)[\s:,–—-]+(?:(?:4k|full|hd|&)\s+)*remaster(?:ed)?$",
         ]
         .map(|r| Regex::new(r).unwrap())
@@ -211,7 +218,7 @@ fn short(name: &str) -> String {
     });
     static LOOSE_DASH: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"(?:^|\s)[–—-]+|[–—-]+(?:\s|$)").unwrap());
 
-    let mut n = name.replace(['’', '‘'], "'").trim().to_string();
+    let mut n = without_notes(&name.replace(['’', '‘'], "'"));
     for cut in CUTS.iter() {
         n = cut.replace_all(&n, "").trim().to_string();
     }
@@ -246,9 +253,28 @@ pub fn library_queries(name: &str) -> Vec<String> {
     q
 }
 
+/// Only the letters and digits, to compare names.
+fn plain(n: &str) -> String {
+    static OTHER: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"[^a-z0-9]+").unwrap());
+    OTHER.replace_all(&n.to_lowercase(), " ").trim().to_string()
+}
+
 fn norm(n: &str) -> String {
-    let re = Regex::new(r"[^a-z0-9]+").unwrap();
-    re.replace_all(&clean(n).to_lowercase(), " ").trim().to_string()
+    plain(&clean(n))
+}
+
+/// The numbers in a name, which tell the games of a series apart: "2" and "II" are the same one.
+fn numbers(n: &str) -> Vec<String> {
+    const ROMAN: [&str; 19] = [
+        "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "xi", "xii", "xiii", "xiv", "xv", "xvi", "xvii", "xviii", "xix", "xx",
+    ];
+    norm(n)
+        .split(' ')
+        .filter_map(|w| match ROMAN.iter().position(|r| *r == w) {
+            Some(i) => Some((i + 2).to_string()),
+            None => w.bytes().all(|b| b.is_ascii_digit()).then(|| w.to_string()).filter(|w| !w.is_empty()),
+        })
+        .collect()
 }
 
 /// Ratcliff/Obershelp similarity, like Python's difflib.SequenceMatcher.ratio().
@@ -332,40 +358,49 @@ pub fn found(results: &[Value]) -> Vec<Found> {
         .collect()
 }
 
-/// The year that Steam wrote in the name, and the name without it: "Resident Evil 4 (2005)".
-fn split_year(name: &str) -> Option<(String, i32)> {
+/// The year that Steam wrote in the name: "Resident Evil 4 (2005)", "(Classic, 2005)".
+fn year_in(name: &str) -> Option<i32> {
     static YEAR: LazyLock<Regex> =
-        LazyLock::new(|| Regex::new(r"\s*[(\[][^)\]]*\b((?:19|20)\d\d)\b[^)\]]*[)\]]").unwrap());
-    let year = YEAR.captures(name)?[1].parse().ok()?;
-    Some((YEAR.replace(name, "").to_string(), year))
+        LazyLock::new(|| Regex::new(r"[(\[][^)\]]*\b((?:19|20)\d\d)\b[^)\]]*[)\]]").unwrap());
+    YEAR.captures(name)?[1].parse().ok()
+}
+
+/// How much this result looks like the game, to choose among the results.
+fn score(r: &Value, name: &str, year: Option<i32>) -> f64 {
+    let rn = without_notes(r["game_name"].as_str().unwrap_or_default());
+    let mut s = sim(name, &rn);
+    let yr = r["release_world"].as_i64().or_else(|| r["release_world"].as_str().and_then(|x| x.parse().ok()));
+    if let (Some(y), Some(ry)) = (year, yr) {
+        // a sequel of the next year is still another game
+        if (ry - y as i64).abs() <= 1 && numbers(name) == numbers(&rn) {
+            s += 0.15;
+        }
+    }
+    // `sim` doesn't see edition words, so they decide between names that are otherwise the same
+    if plain(&rn) == plain(name) {
+        s += 0.05;
+    } else if plain(&rn) != norm(&rn) {
+        s -= 0.1; // an edition that is not the one in the name
+    }
+    s
 }
 
 /// Picks the result that is this game, or None when no result is close enough. A year in the name
 /// wins over `year`: Steam's own is the one of the PC version, which can be much later.
 pub fn pick(results: &[Value], name: &str, year: Option<i32>) -> Option<Entry> {
-    let split = split_year(name);
-    let (name, year) = split.as_ref().map_or((name, year), |(n, y)| (n.as_str(), Some(*y)));
+    let year = year_in(name).or(year);
+    let name = &without_notes(name);
     let mut best: Option<(f64, &Value)> = None;
-    for r in results {
-        if !is_game(r) {
-            continue; // DLCs and mods
-        }
-        let rn = r["game_name"].as_str().unwrap_or_default();
-        let mut s = sim(name, rn);
-        let yr = r["release_world"].as_i64().or_else(|| r["release_world"].as_str().and_then(|x| x.parse().ok()));
-        if let (Some(y), Some(ry)) = (year, yr) {
-            if (ry - y as i64).abs() <= 1 {
-                s += 0.15;
-            }
-        }
+    for r in results.iter().filter(|r| is_game(r)) {
+        let s = score(r, name, year);
         if best.map_or(true, |(b, _)| s > b) {
             best = Some((s, r));
         }
     }
-    let (s, r) = best?;
+    let (_, r) = best?;
     let rn = r["game_name"].as_str().unwrap_or_default();
-    let base = sim(name, rn);
-    if s < 0.55 || base < MIN_SIM {
+    let base = sim(name, &without_notes(rn));
+    if base < MIN_SIM {
         return None;
     }
     let h = |k: &str| hours(r, k);
@@ -454,6 +489,9 @@ mod tests {
             ("PICO PARK:Classic Edition", "PICO PARK"),
             ("Slay the Princess — The Pristine Cut", "Slay the Princess"),
             ("DARK SOULS™: Prepare To Die Edition", "DARK SOULS"),
+            ("Crysis 2 Maximum Edition", "Crysis 2"),
+            ("THE KING OF FIGHTERS XIV STEAM EDITION", "THE KING OF FIGHTERS XIV"),
+            ("STAR WARS Empire at War: Gold Pack", "STAR WARS Empire at War"),
             ("Onimusha: Warlords HD Remaster", "Onimusha: Warlords"),
             ("STAR OCEAN - THE LAST HOPE - 4K & Full HD Remaster", "STAR OCEAN THE LAST HOPE"),
         ] {
@@ -488,7 +526,7 @@ mod tests {
 
     #[test]
     fn searches_a_plain_name_only_once() {
-        for name in ["Portal 2", "Hector: Ep 1", "(Dis)assemble", "Mount & Blade", "Cut Smash Wrap", "Spider-Man"] {
+        for name in ["Portal 2", "Hector: Ep 1", "(Dis)assemble", "Mount & Blade", "Cut Smash Wrap", "Spider-Man", "[PROTOTYPE] 2"] {
             assert_eq!(queries(name), [name]);
         }
     }
@@ -511,6 +549,45 @@ mod tests {
             json!({"game_id": 2, "game_name": "Left 4 Dead", "comp_main": 21600, "release_world": 2008}),
         ];
         assert_eq!(pick(&rs, "Left 4 Dead (2008)", None).unwrap().hltb_id, Some(2));
+    }
+
+    /// The name of the one picked among these, given as (name, year).
+    fn picked(name: &str, year: Option<i32>, results: &[(&str, i32)]) -> Option<String> {
+        let rs: Vec<_> = results.iter().map(|(n, y)| json!({"game_name": n, "release_world": y})).collect();
+        pick(&rs, name, year)?.hltb_name
+    }
+
+    #[test]
+    fn a_note_in_the_name_is_not_a_sequel_number() {
+        let all = [("Max Payne 3", 2012), ("Max Payne", 2001), ("Max Payne 2: The Fall of Max Payne", 2003)];
+        assert_eq!(picked("Max Payne (RU)", None, &all).as_deref(), Some("Max Payne"));
+        assert_eq!(picked("Max Payne 2 (RU)", None, &all[2..]).as_deref(), Some("Max Payne 2: The Fall of Max Payne"));
+    }
+
+    #[test]
+    fn the_year_does_not_make_a_sequel_win() {
+        let all = [("Marvel's Spider-Man 2", 2023), ("Marvel's Spider-Man", 2018), ("Marvel's Spider-Man Remastered", 2020)];
+        let name = "Marvel’s Spider-Man Remastered";
+        assert_eq!(picked(name, Some(2022), &all).as_deref(), Some("Marvel's Spider-Man Remastered"));
+        assert_eq!(picked(name, Some(2022), &all[..2]).as_deref(), Some("Marvel's Spider-Man"));
+        // the same number written in another way is not another game
+        let all = [("Star Wars: Battlefront", 2004), ("Star Wars: Battlefront II", 2005), ("Star Wars: Battlefront II", 2017)];
+        let rs: Vec<_> = all.iter().enumerate().map(|(i, (n, y))| json!({"game_id": i, "game_name": n, "release_world": y})).collect();
+        assert_eq!(pick(&rs, "Star Wars: Battlefront 2 (Classic, 2005)", None).unwrap().hltb_id, Some(1));
+    }
+
+    #[test]
+    fn an_edition_that_the_name_does_not_have_is_the_second_choice() {
+        let all = [("Age of Empires II: Definitive Edition", 2019), ("Age of Empires II: HD Edition", 2013)];
+        assert_eq!(picked("Age of Empires II (2013)", None, &all).as_deref(), Some("Age of Empires II: HD Edition"));
+        assert_eq!(picked("Age of Empires II (2013)", None, &all[..1]).as_deref(), Some("Age of Empires II: Definitive Edition"));
+    }
+
+    #[test]
+    fn the_site_may_write_the_year_in_the_name_too() {
+        let all = [("Prey", 2017), ("Prey (2006)", 2006)];
+        assert_eq!(picked("Prey (2006)", None, &all).as_deref(), Some("Prey (2006)"));
+        assert_eq!(picked("Prey", Some(2017), &all).as_deref(), Some("Prey"));
     }
 
     #[test]
