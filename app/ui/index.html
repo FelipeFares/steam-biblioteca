@@ -438,9 +438,9 @@ function render(same){save();legend();draw();novosDraw();hojeDraw();picks(same);
 // Durações corrigidas: valem no lugar da automática, que continua guardada em g.auto
 function applyTimes(){
   for(const g of G){
-    g.auto??={h:g.h,hp:g.hp,hf:g.hf};
+    g.auto??={h:g.h,hp:g.hp,hf:g.hf,mu:g.mu};
     const t=F.get(g.i);
-    for(const k of ['h','hp','hf'])g[k]=t?t[k]??null:g.auto[k];
+    for(const k of ['h','hp','hf','mu'])g[k]=t?t[k]??null:g.auto[k];
   }
 }
 E.refreshTimes=()=>{if(!G.length)return;applyTimes();styles();E.refreshMarks()};

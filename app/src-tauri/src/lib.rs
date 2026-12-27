@@ -9,6 +9,7 @@ use marks::{Mark, Marks, Shelf, Time};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -103,9 +104,11 @@ type Times = BTreeMap<String, Option<hltb::Entry>>;
 /// The games that need a search on HowLongToBeat. One that failed is tried again when the app opens
 /// and when the user asks for a refresh. One that starts by itself (`alone`) leaves it be and only
 /// searches the games that were not there `before`: Steam may write often, and the site is not ours.
+/// A null in `times` is a game that the search of the versions up to 0.6.2, which was worse, did not
+/// find: it is tried again. One that the site really doesn't have is an empty entry, and is left alone.
 fn to_search<'a>(games: &'a [steam::Game], times: &Times, before: &HashSet<u32>, alone: bool) -> Vec<&'a steam::Game> {
-    let failed = |g: &steam::Game| before.contains(&g.id);
-    games.iter().filter(|g| !times.contains_key(&g.id.to_string()) && !(alone && failed(g))).collect()
+    let searched = |g: &steam::Game| matches!(times.get(&g.id.to_string()), Some(Some(_)));
+    games.iter().filter(|g| !searched(g) && !(alone && before.contains(&g.id))).collect()
 }
 
 async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
@@ -149,30 +152,15 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
         let mut client = hltb::Client::new()?;
         let total = todo.len();
         for (n, g) in todo.iter().enumerate() {
-            say(app, "Buscando duração dos jogos novos", n, total);
-            let query = hltb::clean(&g.name);
-            let mut wait = 15;
-            let mut found = None;
-            for _ in 0..5 {
-                match client.search(&query).await {
-                    Ok(rs) => {
-                        found = Some(hltb::pick(&rs, &g.name, g.year));
-                        break;
-                    }
-                    Err(hltb::SearchError::Fatal(e)) => {
-                        say(app, &format!("Resposta estranha do HowLongToBeat ({e}); pulando {}", g.name), n, total);
-                        break;
-                    }
-                    Err(hltb::SearchError::Retry(e)) => {
-                        say(app, &format!("O HowLongToBeat pediu uma pausa ({e}); tentando de novo"), n, total);
-                        tokio::time::sleep(Duration::from_secs(wait)).await;
-                        wait *= 2;
-                    }
+            say(app, "Buscando duração dos jogos", n, total);
+            let mut site = Patient { client: &mut client, tell: |why: String| say(app, &why, n, total) };
+            match first_match(&mut site, &hltb::library_queries(&g.name), |rs| hltb::pick(rs, &g.name, g.year)).await {
+                // not found: an empty entry, so it is not searched again
+                Ok(e) => {
+                    cache.insert(g.id.to_string(), Some(e.unwrap_or_default()));
                 }
-            }
-            // a game that kept failing is left out of the cache, so the next refresh tries it again
-            if let Some(e) = found {
-                cache.insert(g.id.to_string(), e);
+                // a game that kept failing stays as it was in the cache, so the next refresh tries it again
+                Err(why) => say(app, &format!("{why}; pulando {}", g.name), n, total),
             }
             if (n + 1) % 25 == 0 {
                 write_json(&cache_path, &cache)?;
@@ -186,6 +174,53 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
     let data = build(&cache);
     write_json(&out, &data)?;
     Ok(data)
+}
+
+/// Where a name is searched for: HowLongToBeat, or a made-up site in the tests.
+trait Site {
+    fn ask(&mut self, query: &str) -> impl Future<Output = Result<Vec<Value>, String>> + Send;
+}
+
+/// The search of a refresh, which can wait as long as the site asks. `tell` says why it is waiting.
+struct Patient<'a, F> {
+    client: &'a mut hltb::Client,
+    tell: F,
+}
+
+impl<F: Fn(String) + Send + Sync> Site for Patient<'_, F> {
+    async fn ask(&mut self, query: &str) -> Result<Vec<Value>, String> {
+        let mut wait = 15;
+        for _ in 0..5 {
+            match self.client.search(query).await {
+                Ok(rs) => return Ok(rs),
+                Err(hltb::SearchError::Fatal(e)) => return Err(format!("Resposta estranha do HowLongToBeat ({e})")),
+                Err(hltb::SearchError::Retry(e)) => {
+                    (self.tell)(format!("O HowLongToBeat pediu uma pausa ({e}); tentando de novo"));
+                    tokio::time::sleep(Duration::from_secs(wait)).await;
+                    wait *= 2;
+                }
+            }
+        }
+        Err("O HowLongToBeat não respondeu".into())
+    }
+}
+
+/// The search that the user is waiting for, which gives up soon.
+struct Quick<'a>(&'a mut hltb::Client);
+
+impl Site for Quick<'_> {
+    async fn ask(&mut self, query: &str) -> Result<Vec<Value>, String> {
+        let mut last = String::new();
+        // the first failure may be just an expired token
+        for wait in [0, 2] {
+            tokio::time::sleep(Duration::from_secs(wait)).await;
+            match self.0.search(query).await {
+                Ok(rs) => return Ok(rs),
+                Err(hltb::SearchError::Retry(e) | hltb::SearchError::Fatal(e)) => last = e,
+            }
+        }
+        Err(format!("o HowLongToBeat não respondeu ({last}); tente de novo daqui a pouco"))
+    }
 }
 
 /// Changes whenever Steam writes something that a refresh would read.
@@ -308,7 +343,25 @@ async fn time_of(busy: State<'_, Busy>, searcher: State<'_, Searcher>, name: Str
     search(busy, searcher, &name, |rs| hltb::pick(rs, &name, None)).await
 }
 
-/// Tries each way of writing the name until `read` finds something useful in the results.
+/// Tries each way of writing the name, with a pause in between, until `read` finds something useful
+/// in the results. Stops at the first search that fails: "not found" is only for when all worked.
+async fn first_match<T>(
+    site: &mut impl Site,
+    queries: &[String],
+    read: impl Fn(&[Value]) -> Option<T>,
+) -> Result<Option<T>, String> {
+    for (n, query) in queries.iter().enumerate() {
+        if n > 0 {
+            tokio::time::sleep(Duration::from_millis(700)).await;
+        }
+        let found = read(&site.ask(query).await?);
+        if found.is_some() {
+            return Ok(found);
+        }
+    }
+    Ok(None)
+}
+
 async fn search<T>(
     busy: State<'_, Busy>,
     searcher: State<'_, Searcher>,
@@ -323,29 +376,7 @@ async fn search<T>(
         *held = Some(hltb::Client::new()?);
     }
     let client = held.as_mut().ok_or("sem cliente de busca")?;
-    for (n, query) in hltb::queries(name).iter().enumerate() {
-        if n > 0 {
-            tokio::time::sleep(Duration::from_millis(700)).await;
-        }
-        let found = read(&search_once(client, query).await?);
-        if found.is_some() {
-            return Ok(found);
-        }
-    }
-    Ok(None)
-}
-
-async fn search_once(client: &mut hltb::Client, query: &str) -> Result<Vec<Value>, String> {
-    let mut last = String::new();
-    // the first failure may be just an expired token
-    for wait in [0, 2] {
-        tokio::time::sleep(Duration::from_secs(wait)).await;
-        match client.search(query).await {
-            Ok(rs) => return Ok(rs),
-            Err(hltb::SearchError::Retry(e) | hltb::SearchError::Fatal(e)) => last = e,
-        }
-    }
-    Err(format!("o HowLongToBeat não respondeu ({last}); tente de novo daqui a pouco"))
+    first_match(&mut Quick(client), &hltb::queries(name), read).await
 }
 
 #[tauri::command]
@@ -502,10 +533,67 @@ mod tests {
     fn a_refresh_by_itself_only_searches_the_games_that_just_arrived() {
         let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
         let games = [game(10), game(20), game(30)];
-        let times = Times::from([("10".into(), None)]); // searched, and the site doesn't have it
+        let times = Times::from([("10".into(), Some(hltb::Entry::default()))]); // searched, and the site doesn't have it
         let before = HashSet::from([10, 20]); // the search for 20 failed, and 30 has just arrived
         let ids = |alone| to_search(&games, &times, &before, alone).iter().map(|g| g.id).collect::<Vec<_>>();
         assert_eq!(ids(false), [20, 30]);
         assert_eq!(ids(true), [30]);
+    }
+
+    #[test]
+    fn what_the_old_search_did_not_find_is_searched_once_more() {
+        let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let games = [game(10), game(20)];
+        // the way each version writes "not found" in hltb.json
+        let old: Times = serde_json::from_str(r#"{"10": null, "20": {"hltb_id": 7, "hltb_name": "Jogo", "sim": 1.0}}"#).unwrap();
+        let before = HashSet::from([10, 20]);
+        let ids = |times: &Times, alone| to_search(&games, times, &before, alone).iter().map(|g| g.id).collect::<Vec<_>>();
+        assert_eq!(ids(&old, false), [10]);
+        assert!(ids(&old, true).is_empty()); // not when it starts by itself
+        let mut new = old.clone();
+        new.insert("10".into(), Some(hltb::Entry::default()));
+        let read: Times = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
+        assert!(ids(&read, false).is_empty());
+    }
+
+    /// Finds "b", fails for "broken" and has nothing else.
+    #[derive(Default)]
+    struct Fake {
+        asked: Vec<String>,
+    }
+
+    impl Site for Fake {
+        async fn ask(&mut self, query: &str) -> Result<Vec<Value>, String> {
+            self.asked.push(query.into());
+            match query {
+                "b" => Ok(vec![json!("B")]),
+                "broken" => Err("HTTP 429".into()),
+                _ => Ok(vec![]),
+            }
+        }
+    }
+
+    /// The answer for these names, and the ones that were really searched for.
+    fn matched(queries: &[&str]) -> (Result<Option<String>, String>, Vec<String>) {
+        let queries: Vec<_> = queries.iter().map(|q| q.to_string()).collect();
+        let mut site = Fake::default();
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let out = rt.block_on(first_match(&mut site, &queries, |rs| rs.first()?.as_str().map(str::to_string)));
+        (out, site.asked)
+    }
+
+    #[test]
+    fn tries_the_next_way_of_writing_the_name_only_when_the_last_found_nothing() {
+        let (found, asked) = matched(&["a", "b", "c"]);
+        assert_eq!(found, Ok(Some("B".into())));
+        assert_eq!(asked, ["a", "b"]);
+        assert_eq!(matched(&["a", "c"]).0, Ok(None));
+    }
+
+    #[test]
+    fn a_search_that_failed_is_not_the_same_as_not_found() {
+        let (found, asked) = matched(&["a", "broken", "b"]);
+        assert_eq!(found, Err("HTTP 429".into()));
+        assert_eq!(asked, ["a", "broken"]);
     }
 }

@@ -101,6 +101,9 @@ pub struct Row {
     /// the HowLongToBeat game the times came from
     hn: Option<String>,
     mp: u8,
+    /// 1 when HowLongToBeat has it as a multiplayer game (`mp` comes from Steam's tags)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    mu: Option<u8>,
     p: f64,
     /// when it came into the library (Unix time); none for what was there from the start
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -126,6 +129,7 @@ pub fn row(g: &Game, h: Option<&Entry>, since: Option<u64>) -> Row {
         hf: h.and_then(|e| e.full),
         hn: h.and_then(|e| e.hltb_name.clone()),
         mp: mp_only as u8,
+        mu: h.filter(|e| e.multi).map(|_| 1),
         p: (g.played_min as f64 / 6.0).round() / 10.0,
         d: since.filter(|t| *t > 0),
     }
@@ -146,6 +150,14 @@ mod tests {
         assert_eq!(STYLES[style_for(&t(&["Indie", "Casual"]))].0, "casual");
         assert_eq!(STYLES[style_for(&t(&["Nothing", "Known"]))].0, "casual");
         assert_eq!(STYLES[style_for(&t(&["Story Rich", "Visual Novel"]))].0, "story");
+    }
+
+    #[test]
+    fn row_tells_when_the_time_is_of_a_multiplayer_game() {
+        let g = Game { id: 1, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let mu = |multi| serde_json::to_value(row(&g, Some(&Entry { multi, ..Entry::default() }), None)).unwrap().get("mu").cloned();
+        assert_eq!(mu(true), Some(1.into()));
+        assert_eq!(mu(false), None);
     }
 
     #[test]
