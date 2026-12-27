@@ -18,6 +18,13 @@ test('respeita tempo, status e nota', () => {
   assert.equal(E.choose(all, marks, 1, opts({ max: null })).picks.length, 3);
 });
 
+test('só multiplayer não entra nas sugestões por tempo, porque não tem campanha para zerar', () => {
+  const solo = game(), online = game({ h: 1.8, mp: 1 }), want = game({ h: 1.8, mp: 1 });
+  const marks = new Map([[want.i, { status: 'quero' }]]);
+  assert.deepEqual(ids(E.choose([solo, online, want], marks, 1, opts())), [solo.i]);
+  assert.equal(E.choose([solo, online, want], marks, 1, opts({ max: null })).picks.length, 3);
+});
+
 test('"quero jogar" vale mesmo com horas e sem nota, e vem na frente', () => {
   const want = game({ p: 0.2, mc: null }), a = game({ mc: 80 }), b = game({ mc: 80 });
   const marks = new Map([[want.i, { status: 'quero' }]]);
