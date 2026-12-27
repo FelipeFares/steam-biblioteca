@@ -365,14 +365,24 @@ fn year_in(name: &str) -> Option<i32> {
     YEAR.captures(name)?[1].parse().ok()
 }
 
+/// The part of a name to compare. In a name that is not in our alphabet, the note may be all there is.
+fn compared(name: &str) -> String {
+    let n = without_notes(name);
+    if plain(&n).is_empty() {
+        return name.to_string();
+    }
+    n
+}
+
 /// How much this result looks like the game, to choose among the results.
 fn score(r: &Value, name: &str, year: Option<i32>) -> f64 {
-    let rn = without_notes(r["game_name"].as_str().unwrap_or_default());
+    let rn = compared(r["game_name"].as_str().unwrap_or_default());
     let mut s = sim(name, &rn);
     let yr = r["release_world"].as_i64().or_else(|| r["release_world"].as_str().and_then(|x| x.parse().ok()));
-    if let (Some(y), Some(ry)) = (year, yr) {
-        // a sequel of the next year is still another game
-        if (ry - y as i64).abs() <= 1 && numbers(name) == numbers(&rn) {
+    if numbers(name) != numbers(&rn) {
+        s -= 0.2; // another game of the series, however close its name and its year are
+    } else if let (Some(y), Some(ry)) = (year, yr) {
+        if (ry - y as i64).abs() <= 1 {
             s += 0.15;
         }
     }
@@ -389,7 +399,7 @@ fn score(r: &Value, name: &str, year: Option<i32>) -> f64 {
 /// wins over `year`: Steam's own is the one of the PC version, which can be much later.
 pub fn pick(results: &[Value], name: &str, year: Option<i32>) -> Option<Entry> {
     let year = year_in(name).or(year);
-    let name = &without_notes(name);
+    let name = &compared(name);
     let mut best: Option<(f64, &Value)> = None;
     for r in results.iter().filter(|r| is_game(r)) {
         let s = score(r, name, year);
@@ -399,7 +409,7 @@ pub fn pick(results: &[Value], name: &str, year: Option<i32>) -> Option<Entry> {
     }
     let (_, r) = best?;
     let rn = r["game_name"].as_str().unwrap_or_default();
-    let base = sim(name, &without_notes(rn));
+    let base = sim(name, &compared(rn));
     if base < MIN_SIM {
         return None;
     }
@@ -578,9 +588,27 @@ mod tests {
 
     #[test]
     fn an_edition_that_the_name_does_not_have_is_the_second_choice() {
-        let all = [("Age of Empires II: Definitive Edition", 2019), ("Age of Empires II: HD Edition", 2013)];
+        // what the site answers for "Age of Empires II"
+        let all = [
+            ("Age of Empires II: Definitive Edition", 2019),
+            ("Age of Empires II: HD Edition", 2013),
+            ("Age of Empires III: Definitive Edition", 2020),
+            ("Age of Empires II: The Age of Kings", 1999),
+            ("Age of Empires III", 2005),
+        ];
         assert_eq!(picked("Age of Empires II (2013)", None, &all).as_deref(), Some("Age of Empires II: HD Edition"));
         assert_eq!(picked("Age of Empires II (2013)", None, &all[..1]).as_deref(), Some("Age of Empires II: Definitive Edition"));
+    }
+
+    #[test]
+    fn another_number_is_another_game() {
+        let all = [("Age of Empires III", 2005), ("Age of Empires II: The Age of Kings", 1999)];
+        assert_eq!(picked("Age of Empires II", None, &all).as_deref(), Some("Age of Empires II: The Age of Kings"));
+    }
+
+    #[test]
+    fn a_note_stays_when_it_is_all_that_can_be_compared() {
+        assert_eq!(picked("古剑奇谭三(Gujian3)", Some(2018), &[("Gujian3", 2018)]).as_deref(), Some("Gujian3"));
     }
 
     #[test]
