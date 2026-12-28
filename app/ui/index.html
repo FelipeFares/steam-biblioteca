@@ -129,13 +129,17 @@ input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);
 .btn{font:600 15px Barlow;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px;cursor:pointer}
 .btn:disabled{opacity:.4;cursor:default}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.games{overflow:hidden;width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.games{table-layout:fixed;overflow:hidden;width:100%;border-collapse:separate;border-spacing:0;background:var(--panel);border:1px solid var(--line);border-radius:14px}
 .games th{font-weight:600;color:var(--mute);font-size:13px;text-align:left;padding:12px 10px}
 .games td{padding:14px 10px;border-top:1px solid var(--line);vertical-align:middle}
 .games :is(th,td):first-child{padding-left:16px}
 .games :is(th,td):last-child{padding-right:16px}
 .games tbody tr:hover{background:#1a2c3d}
 .games .n{text-align:right;white-space:nowrap}
+.games th.n{width:92px}
+.games th.n:nth-child(2){width:104px}
+.games th.seu{width:296px}
+.games th:last-child{width:146px}
 .games .onde{white-space:normal}
 .games .vazio{text-align:center;color:var(--mute);padding:36px 16px}
 .jogo>div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center}
@@ -144,7 +148,7 @@ input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);
 .jogo a:hover{color:var(--blue)}
 .jogo .capa{font-size:18px}
 .games .seu{padding-left:22px}
-.seu>div{display:grid;grid-template-columns:1.35fr 1fr;gap:8px;width:250px}
+.seu>div{display:grid;grid-template-columns:154px 1fr;gap:8px;width:264px}
 .seu select{width:100%;min-height:38px;padding:4px 8px;font-size:14px;background:var(--bg)}
 .seu select:first-child{grid-column:1/-1}
 .acao>div{display:grid;gap:4px;justify-items:center;width:max-content;margin-left:auto}
@@ -154,7 +158,7 @@ input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);
 footer{border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 footer p{max-width:80ch}
 @media(max-width:600px){.srow{grid-template-columns:minmax(0,1fr) 3.5em 4.5em}.srow .bar{grid-column:1/-1;order:5}}
-@media(max-width:1180px){
+@media(max-width:1240px){
 .filters{grid-template-columns:1fr 1fr}
 .games,.games tbody{display:block}
 .games thead{display:none}
@@ -165,10 +169,10 @@ footer p{max-width:80ch}
 .games .n::before{content:attr(data-l);display:block;color:var(--mute);font-size:13px}
 .jogo,.games .vazio{grid-column:1/-1}
 .seu,.acao{grid-column:span 2;align-self:start}
-.seu>div{width:auto}
+.seu>div{width:auto;grid-template-columns:minmax(154px,1.35fr) 1fr}
 .acao>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 14px;width:auto}
 }
-@media(max-width:600px){.seu,.acao{grid-column:1/-1}.acao>div{justify-content:flex-start}}
+@media(max-width:680px){.games .n .dim{font-size:14px}.seu,.acao{grid-column:1/-1}.acao>div{justify-content:flex-start}}
 </style>
 </head>
 <body>
