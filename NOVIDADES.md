@@ -2,6 +2,12 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 0.9.0
+
+### Melhorias
+
+- **Quase lá**: os jogos que você começou na Steam e não terminou, com quanto já andou, quantas horas faltam e há quanto tempo estão parados. Dá para ver primeiro os que faltam menos ou os parados há mais tempo.
+
 ## 0.8.0
 
 ### Melhorias
