@@ -21,6 +21,16 @@
     return old?.status === 'jogando' ? today : null;
   }
 
+  // [id, date] of the games without a date for which Steam knows the last time played
+  function missingDates(games, marks, today) {
+    return games.flatMap(g => {
+      const m = marks.get(g.i);
+      if (!m || m.quando || !ENDED.has(m.status)) return [];
+      const d = dateFor(g, { onde: m.onde }, m.status, today);
+      return d ? [[g.i, d]] : [];
+    });
+  }
+
   function stats(games, marks) {
     const n = { zerei: 0, abandonei: 0, jogando: 0, joguei: 0 };
     const styles = new Map();
@@ -68,5 +78,5 @@
     };
   }
 
-  root.Numeros = { stats, dateFor, validDate, iso, ENDED };
+  root.Numeros = { stats, dateFor, missingDates, validDate, iso, ENDED };
 })(typeof window === 'undefined' ? globalThis : window);

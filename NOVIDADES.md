@@ -2,6 +2,12 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 0.8.1
+
+### Melhorias
+
+- **Preencher as datas com as da Steam**, em Suas estatísticas: os jogos que já estavam como “Zerei” ou “Abandonei” ganham de uma vez a data da última vez que você jogou, e entram no Ano a ano. As datas que você já pôs ficam como estão, e dá para desfazer.
+
 ## 0.8.0
 
 ### Melhorias

@@ -424,6 +424,17 @@ fn set_mark(app: AppHandle, lock: State<'_, MarksLock>, id: u32, mark: Option<Ma
     Ok(run_backup(&dir, &all).err())
 }
 
+/// Saves the dates of many games in one go. Returns a warning when they were saved but the backup failed.
+#[tauri::command]
+fn set_dates(app: AppHandle, lock: State<'_, MarksLock>, dates: BTreeMap<u32, Option<String>>) -> Result<Option<String>, String> {
+    let _held = lock.0.lock().map_err(|e| e.to_string())?;
+    let dir = data_dir(&app)?;
+    let mut all = marks::load(&dir)?;
+    marks::set_dates(&mut all, dates)?;
+    marks::save(&dir, &all)?;
+    Ok(run_backup(&dir, &all).err())
+}
+
 /// The times the user corrected, by app id.
 #[tauri::command]
 fn get_times(app: AppHandle, lock: State<'_, MarksLock>) -> Result<BTreeMap<u32, Time>, String> {
@@ -687,6 +698,7 @@ pub fn run() {
             play,
             get_marks,
             set_mark,
+            set_dates,
             get_times,
             set_time,
             search_times,

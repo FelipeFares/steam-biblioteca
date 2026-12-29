@@ -105,3 +105,13 @@ test('zerados e abandonados por ano', () => {
   assert.deepEqual(r.anos, [{ ano: 2027, zerei: 1, abandonei: 1 }, { ano: 2019, zerei: 1, abandonei: 0 }]);
   assert.equal(r.semData, 1);
 });
+
+test('datas que faltam e a Steam sabe', () => {
+  const played = o => game({ p: 5, u: day(2019, 5, 3), ...o });
+  const [none, dated, away, playing, unknown, dropped, future] = [played(), played(), played(), played(), game({ p: 5 }), played({ u: day(2021, 2, 1) }), played({ u: day(2030, 1, 1) })];
+  const m = new Map([
+    [none.i, { status: 'zerei', nota: 8 }], [dated.i, { status: 'zerei', quando: '2018-01-01' }], [away.i, { status: 'zerei', onde: 'PS5' }],
+    [playing.i, { status: 'jogando' }], [unknown.i, { status: 'zerei' }], [dropped.i, { status: 'abandonei', quando: null }], [future.i, { status: 'zerei' }],
+  ]);
+  assert.deepEqual(N.missingDates([none, dated, away, playing, unknown, dropped, future, played()], m, '2027-01-02'), [[none.i, '2019-05-03'], [dropped.i, '2021-02-01']]);
+});
