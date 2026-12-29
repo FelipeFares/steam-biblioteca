@@ -19,13 +19,14 @@ pub struct Line {
     pub completo: Option<f64>,
     pub metacritic: Option<f64>,
     pub steam: Option<f64>,
+    pub proton: String,
     pub estilo: String,
     pub ano: Option<f64>,
     pub chegou: Option<String>,
     pub marcas: String,
 }
 
-const COLUMNS: [(&str, f64); 16] = [
+const COLUMNS: [(&str, f64); 17] = [
     ("Jogo", 42.0),
     ("Status", 16.0),
     ("Sua nota", 10.0),
@@ -37,6 +38,7 @@ const COLUMNS: [(&str, f64); 16] = [
     ("Completo (horas)", 18.0),
     ("Metacritic", 12.0),
     ("Steam (% positivas)", 20.0),
+    ("ProtonDB (Steam Deck)", 23.0),
     ("Estilo", 26.0),
     ("Lançamento", 13.0),
     ("Chegou à biblioteca", 20.0),
@@ -60,20 +62,20 @@ fn write(lines: &[Line]) -> Result<Vec<u8>, XlsxError> {
     }
     for (r, l) in (1u32..).zip(lines) {
         // text always as text: a name that starts with "=" must not become a formula
-        for (c, v) in [(0, &l.jogo), (1, &l.status), (4, &l.onde), (11, &l.estilo), (14, &l.marcas)] {
+        for (c, v) in [(0, &l.jogo), (1, &l.status), (4, &l.onde), (11, &l.proton), (12, &l.estilo), (15, &l.marcas)] {
             if !v.is_empty() {
                 s.write_string(r, c, v)?;
             }
         }
-        for (c, v) in [(2, l.nota), (5, l.jogou), (7, l.campanha), (8, l.completo), (9, l.metacritic), (10, l.steam), (12, l.ano)] {
+        for (c, v) in [(2, l.nota), (5, l.jogou), (7, l.campanha), (8, l.completo), (9, l.metacritic), (10, l.steam), (13, l.ano)] {
             if let Some(v) = v {
                 s.write_number(r, c, v)?;
             }
         }
-        for (c, v) in [(3, &l.quando), (6, &l.ultima), (13, &l.chegou)] {
+        for (c, v) in [(3, &l.quando), (6, &l.ultima), (14, &l.chegou)] {
             date(s, r, c, v, &day)?;
         }
-        s.write_string(r, 15, format!("https://store.steampowered.com/app/{}", l.id))?;
+        s.write_string(r, 16, format!("https://store.steampowered.com/app/{}", l.id))?;
     }
     s.set_freeze_panes(1, 1)?;
     s.autofilter(0, 0, lines.len() as u32, COLUMNS.len() as u16 - 1)?;
@@ -107,14 +109,14 @@ mod tests {
         let mut book: Xlsx<_> = Xlsx::new(std::io::Cursor::new(bytes)).unwrap();
         assert!(book.worksheet_formula("Jogos").unwrap().is_empty());
         let s = book.worksheet_range("Jogos").unwrap();
-        assert_eq!(s.get_size(), (3, 16));
+        assert_eq!(s.get_size(), (3, 17));
         assert_eq!(s.get((0, 3)), Some(&Data::String("Zerado ou abandonado em".into())));
         assert_eq!(s.get((1, 0)), Some(&Data::String("=1+1 é \"nome\"".into())));
         assert_eq!((s.get((1, 2)), s.get((1, 7))), (Some(&Data::Float(0.0)), Some(&Data::Float(7.5))));
         let Some(Data::DateTime(d)) = s.get((1, 3)) else { panic!("não é data") };
         assert_eq!(d.as_f64(), 43_588.0); // 3 de maio de 2019
         assert_eq!(s.get((2, 3)), Some(&Data::Empty));
-        assert_eq!(s.get((2, 15)), Some(&Data::String("https://store.steampowered.com/app/9".into())));
+        assert_eq!(s.get((2, 16)), Some(&Data::String("https://store.steampowered.com/app/9".into())));
     }
 
     #[test]

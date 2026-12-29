@@ -155,7 +155,6 @@ label.quando{grid-column:1/-1;display:flex;flex-direction:row;gap:8px;white-spac
 .tags span{font-size:13px;background:#0e1923;border:1px solid var(--line);border-radius:5px;padding:1px 7px;color:var(--mute)}
 .filters{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px}
 .filters :is(input,select){width:100%;background:var(--bg)}
-.busca{grid-column:span 2}
 label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--mute)}
 textarea{resize:vertical;line-height:1.4}
 input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px}
@@ -179,7 +178,8 @@ input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);
 .jogo>div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center}
 .jogo>div>div{display:grid;gap:5px}
 .jogo a{color:var(--ink);font-weight:600;font-size:17px;line-height:1.25;text-decoration:none}
-.jogo a:hover{color:var(--blue)}
+.jogo .proton a{font-weight:400;font-size:14px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
+.jogo a:hover,.jogo .proton a:hover{color:var(--blue)}
 .jogo .capa{font-size:18px}
 .games .seu{padding-left:22px}
 .seu>div{display:grid;grid-template-columns:154px 1fr;gap:8px;width:264px}
@@ -324,12 +324,13 @@ footer p{max-width:80ch}
 <section class="band" id="lista"><div class="wrap">
   <h2>Lista completa</h2>
   <div class="filters">
-    <label class="busca">Buscar<input id="q" type="search" placeholder="Nome do jogo"></label>
+    <label>Buscar<input id="q" type="search" placeholder="Nome do jogo"></label>
     <label>Estilo<select id="fs"></select></label>
     <label>Mecânica<select id="fm"></select></label>
     <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option><option value="fixed">Corrigida por mim</option></select></label>
     <label>Nota mínima (Metacritic)<select id="fn"><option value="0">Qualquer</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option><option value="90">90+</option><option value="-1">Sem nota</option></select></label>
     <label>Situação<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei (qualquer status)</option><option value="semdata">Zerei ou abandonei, sem data</option></select></label>
+    <label>Steam Deck (ProtonDB)<select id="fd"><option value="">Qualquer</option><option value="bem">Roda bem</option><option value="ajustes">Roda com problemas</option><option value="nao">Não roda</option><option value="sem">Sem nota</option></select></label>
     <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="quando">Zerados ou abandonados por último</option><option value="d">Adicionados recentemente</option><option value="y">Lançados recentemente</option><option value="n">Nome</option></select></label>
   </div>
   <div class="bar2"><span id="count"></span><span class="tools" style="margin:0"><button class="btn" id="reset" type="button">Limpar filtros</button><button class="btn" id="sheet" type="button" hidden title="Um arquivo do Excel com os jogos desta lista, com os filtros e a ordem de agora">Exportar para planilha</button></span></div>
@@ -358,6 +359,7 @@ footer p{max-width:80ch}
 <script src="escolha.js"></script>
 <script src="compras.js"></script>
 <script src="numeros.js"></script>
+<script src="proton.js"></script>
 <script src="planilha.js"></script>
 <script>
 {
@@ -366,9 +368,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const PAL=['#ff6b4a','#f28c28','#ffd166','#c9e265','#66d17a','#2ec4b6','#4cc9f0','#66c0f4','#4895ef','#7b8cff','#b28dff','#e07be0','#ff7aa8','#d4a373','#a3b18a','#90e0ef','#ffb4a2','#e9c46a','#8ecae6','#cdb4db','#b8c0ff'];
 const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace('.',','):Math.round(h))+' h';
 const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
-const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos',lstyle:-1,quase:'falta'};
+const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',sort:'mc',page:0,pick:'curtos',lstyle:-1,quase:'falta'};
 let S=[],G=[],pts=[];
 const E=window.estante={canPlay:false,play:null};
+E.proton=new Map(); // id -> nota do ProtonDB
 const M=E.marks=new Map(); // id -> {status, onde, nota, quando}
 const STATUS=[['quero','Quero jogar'],['jogando','Jogando'],['joguei','Já joguei'],['zerei','Zerei'],['abandonei','Abandonei'],['ignorar','Não me interessa']];
 const SNAME=Object.fromEntries(STATUS);
@@ -379,7 +382,7 @@ const open=g=>Escolha.candidate(g,M); // still to be played
 const skip=g=>stOf(g)==='ignorar';
 const F=E.times=new Map(); // id -> {nome, h, hp, hf} corrigidos
 // Os filtros da lista completa, que valem só para ela. `style`, do mapa e dos estilos, vale para o app inteiro
-const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',page:0};
+const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',page:0};
 // just changed here: they stay on screen, in the suggestions and in the list, until the filters of each change
 const kept=new Set(),keptL=new Set();
 const keep=id=>{kept.add(id);keptL.add(id)};
@@ -394,6 +397,7 @@ function pass(g){
   if(st.q&&!g.n.toLowerCase().includes(st.q.toLowerCase()))return false;
   if(st.hr==='none'){if(g.h&&!keptL.has(g.i))return false}else if(st.hr==='fixed'){if(!F.has(g.i)&&!keptL.has(g.i))return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
   if(st.min===-1){if(g.mc)return false}else if(st.min&&!(g.mc>=st.min))return false;
+  if(st.deck&&Proton.group(E.proton.get(g.i))!==st.deck)return false;
   if(st.played&&!keptL.has(g.i)){
     if(st.played==='0'&&(pl(g)||skip(g)))return false;
     if(st.played==='1'&&!pl(g))return false;
@@ -562,11 +566,12 @@ function sameFocus(redraw){
   redraw();
   if(q)document.querySelector(q)?.focus({preventScroll:true});
 }
+const protonLink=g=>{const t=Proton.name(E.proton.get(g.i));return t?`<div class="proton"><a href="https://www.protondb.com/app/${g.i}" target="_blank" rel="noopener">ProtonDB: ${t}</a></div>`:''};
 const playBtn=g=>E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
 function row(g){
   const score=g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—';
   const time=g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):'<span class="dim">nunca</span>';
-  return `<tr><td class="jogo"><div>${coverBox(g.i,g.n,g.s)}<div>${storeLink(g.i,g.n)}${kindYear(g)}<div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div></div></div></td>
+  return `<tr><td class="jogo"><div>${coverBox(g.i,g.n,g.s)}<div>${storeLink(g.i,g.n)}${kindYear(g)}<div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${protonLink(g)}</div></div></td>
     <td class="n" data-l="Metacritic">${score}</td><td class="n" data-l="Campanha">${g.h?fmtH(g.h):E.searching&&g.b?'<span class="dim">buscando…</span>':g.mp?'<span class="dim">online</span>':'—'}</td><td class="n" data-l="Completo">${g.hf?fmtH(g.hf):'—'}</td><td class="n onde" data-l="Você jogou">${time}</td>
     <td class="seu"><div>${statusBox(g)}</div></td><td class="acao"><div>${playBtn(g)}${fixBtn(g)}</div></td></tr>`;
 }
@@ -954,18 +959,18 @@ const listOnly=x=>{relist({...NOFILTER,...x});sync()}; // tira os filtros da lis
 document.addEventListener('click',e=>{const fb=e.target.closest('[data-f]');if(fb){fixFrom='#'+fb.closest('[id]').id;fixOpen(+fb.dataset.f);return}const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){kept.clear();st.pick=m.dataset.m;render()}});
 document.addEventListener('change',e=>{const w=e.target.closest('[data-k]');if(w)change(+w.dataset.g,w.dataset.k,w.value)});
 const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>relist({[k]:num?+e.target.value:e.target.value}));
-bind('#q','q');bind('#fs','lstyle',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
+bind('#q','q');bind('#fs','lstyle',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fd','deck');bind('#fo','sort');
 $('#sheet').onclick=async()=>{
   const b=$('#sheet'),L=listed(),say=t=>{$('#sheetmsg').textContent=t};
   b.disabled=true;say('');
-  try{const p=await E.exportSheet(Planilha.rows(L,S,M,SNAME));if(p)say(`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo exportado':'jogos exportados'} para ${p}`)}catch(e){say(String(e))}
+  try{const p=await E.exportSheet(Planilha.rows(L,S,M,SNAME,E.proton));if(p)say(`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo exportado':'jogos exportados'} para ${p}`)}catch(e){say(String(e))}
   b.disabled=false;b.focus({preventScroll:true});
 };
 $('#prev').onclick=()=>{st.page--;list();$('#lista').scrollIntoView()};
 $('#next').onclick=()=>{st.page++;list();$('#lista').scrollIntoView()};
 $('#reset').onclick=()=>listOnly();
 $('#fp').insertAdjacentHTML('beforeend',STATUS.map(([k,n])=>`<option value="s:${k}">${n}</option>`).join(''));
-function sync(){$('#q').value=st.q;$('#fs').value=st.lstyle;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fo').value=st.sort}
+function sync(){$('#q').value=st.q;$('#fs').value=st.lstyle;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fd').value=st.deck;$('#fo').value=st.sort}
 
 // calm: a biblioteca mudou sozinha, e quem está olhando a tela não perde as sugestões nem o foco
 function load(d,calm){
@@ -1026,6 +1031,21 @@ E.searchTimes=name=>invoke('search_times',{name});
 E.timeOf=name=>invoke('time_of',{name});
 E.checkOwned=itens=>invoke('check_owned',{itens});
 E.cover=async id=>{const b=await invoke('cover',{id});return b.byteLength?URL.createObjectURL(new Blob([b])):''};
+async function proton(){
+  const t=await invoke('get_proton').catch(e=>{console.warn(e);return null});
+  if(!t)return;
+  E.proton.clear();for(const [id,x] of Object.entries(t))E.proton.set(+id,x);
+}
+// as notas chegam aos poucos: só aparecem quando ninguém está usando o app
+let rated=false;
+T.event.listen('proton',async()=>{
+  if(rated)return;
+  rated=true;while(inUse())await new Promise(r=>setTimeout(r,500));
+  rated=false;await proton();E.refreshMarks();
+});
+const askProton=()=>invoke('refresh_proton').catch(console.warn);
+let early=false; // na primeira leitura, sem esperar a busca de durações, que é longa
+
 async function marks(){
   const m=await invoke('get_marks');
   const t=await invoke('get_times');
@@ -1051,7 +1071,7 @@ let running=false,by='',searching=false,again=false;
 E.searching=true; // ao abrir, sempre começa uma busca
 T.event.listen('progresso',ev=>{const p=ev.payload;searching=p.total>0;if(searching)stat(`${p.etapa}: ${p.feito} de ${p.total}`);else if(by!=='sozinha')stat(p.etapa+'…')});
 // o que chega no meio da busca nunca interrompe quem está usando o app
-T.event.listen('biblioteca',ev=>invoke('load_games').then(d=>d&&bring(d,ev.payload||by!=='botao'),console.warn));
+T.event.listen('biblioteca',ev=>{if(!early){early=true;askProton()}invoke('load_games').then(d=>d&&bring(d,ev.payload||by!=='botao'),console.warn)});
 async function refresh(how){
   if(running)return;
   running=up.disabled=news.disabled=true;by=how;searching=again=false;E.searching=true;
@@ -1075,6 +1095,7 @@ async function refresh(how){
   }
   running=up.disabled=news.disabled=false;
   if(again)refresh('botao');
+  else askProton();
 }
 // outra conta ou outra pasta: a busca em andamento para, e a biblioteca é lida de novo
 function reread(){if(running)again=true;else refresh('botao')}
@@ -1159,6 +1180,7 @@ act('#imp',async()=>{
   lookForUpdate();
   let lost='';
   try{await marks()}catch(e){lost='Não consegui ler seus status, e nada será gravado por cima: '+e}
+  await proton();
   const d=await invoke('load_games').catch(()=>null);
   if(d){bring(d);steamDate()}
   else{

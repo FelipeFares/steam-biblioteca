@@ -2,6 +2,12 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 1.0.0
+
+### Melhorias
+
+- **Steam Deck:** cada jogo da lista completa mostra a nota do ProtonDB, que diz como ele roda no Linux e no Steam Deck segundo quem joga neles. Dá para filtrar por "Roda bem", "Roda com problemas" e "Não roda", e a nota vai também na planilha. As notas chegam aos poucos, um jogo por segundo, e são consultadas de novo a cada mês.
+
 ## 0.10.0
 
 ### Melhorias

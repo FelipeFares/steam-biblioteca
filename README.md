@@ -63,7 +63,7 @@ A pasta da Steam e a conta (a última que entrou) são detectadas automaticament
 
 ## Avisos
 
-- **Dados pessoais:** a biblioteca, os status e as notas ficam só no seu computador, e na pasta de cópia, se você escolher uma. Pela internet, o app envia o nome dos jogos ao HowLongToBeat para buscar a duração, e baixa a lista de tags da Steam, as fontes do Google Fonts e, do GitHub, as versões novas. A lista colada em **Já tenho?** não sai do computador; o nome de um jogo dela só vai ao HowLongToBeat se você clicar em "Ver duração".
+- **Dados pessoais:** a biblioteca, os status e as notas ficam só no seu computador, e na pasta de cópia, se você escolher uma. Pela internet, o app envia o nome dos jogos ao HowLongToBeat para buscar a duração e o número de cada jogo na Steam ao ProtonDB para buscar a nota do Steam Deck, e baixa a lista de tags da Steam, as fontes do Google Fonts e, do GitHub, as versões novas. A lista colada em **Já tenho?** não sai do computador; o nome de um jogo dela só vai ao HowLongToBeat se você clicar em "Ver duração".
 - **HowLongToBeat:** não tem API oficial. O app consulta um jogo por vez, com pausas, e espera quando o site recusa. A cada recusa fica mais lento e, se elas continuarem, para e guarda o que já achou. Respeite o site: não aumente o ritmo.
 - O pareamento com o HowLongToBeat é feito pelo nome (mais o ano de lançamento). Quando o nome inteiro não dá resultado, o app tenta sem o que a Steam costuma acrescentar (ano, edição, remaster, expansão). Por isso, alguns jogos podem ser associados à versão errada. Use **Corrigir duração** nesses casos.
 - Jogos que são só multiplayer geralmente não têm tempo de campanha.

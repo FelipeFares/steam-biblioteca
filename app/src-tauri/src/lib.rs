@@ -6,6 +6,7 @@ mod hltb;
 mod marks;
 mod owned;
 mod planilha;
+mod proton;
 mod steam;
 
 use erro::why;
@@ -344,6 +345,45 @@ impl Site for Quick<'_> {
         }
         Err(format!("o HowLongToBeat não respondeu ({last}); tente de novo daqui a pouco"))
     }
+}
+
+/// Set while the ratings of ProtonDB are being asked for.
+struct Asking(AtomicBool);
+
+/// The rating of each game on ProtonDB, as last known: only the ones that have one.
+#[tauri::command]
+fn get_proton(app: AppHandle) -> Result<BTreeMap<u32, String>, String> {
+    let known: proton::Ratings = read_json(&data_dir(&app)?.join("proton.json"));
+    Ok(known.into_iter().filter_map(|(id, r)| Some((id, r.tier?))).collect())
+}
+
+/// Asks ProtonDB for the ratings that are missing or old, one game at a time. The page hears
+/// "proton" when there is something new. Does nothing while another one is running.
+#[tauri::command]
+async fn refresh_proton(app: AppHandle, asking: State<'_, Asking>) -> Result<(), String> {
+    if asking.0.swap(true, Ordering::SeqCst) {
+        return Ok(());
+    }
+    let out = run_proton(&app).await;
+    asking.0.store(false, Ordering::SeqCst);
+    out
+}
+
+async fn run_proton(app: &AppHandle) -> Result<(), String> {
+    let dir = data_dir(app)?;
+    let path = dir.join("proton.json");
+    let mut known: proton::Ratings = read_json(&path);
+    let ids: Vec<u32> = saved(&dir).games.iter().map(|g| g.i).collect();
+    let todo = proton::to_ask(&ids, &known, now());
+    if todo.is_empty() {
+        return Ok(());
+    }
+    proton::update(&mut proton::Client::new()?, &todo, &mut known, now(), |k| {
+        write_json(&path, k)?;
+        let _ = app.emit("proton", ());
+        Ok(())
+    })
+    .await
 }
 
 /// Changes whenever Steam writes something that a refresh would read.
@@ -703,6 +743,7 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Busy(AtomicBool::new(false)))
+        .manage(Asking(AtomicBool::new(false)))
         .manage(MarksLock(Mutex::new(())))
         .manage(Changed(tokio::sync::watch::channel(()).0))
         .manage(Searcher(tokio::sync::Mutex::new(None)))
@@ -718,6 +759,8 @@ pub fn run() {
             search_times,
             time_of,
             steam_stamp,
+            get_proton,
+            refresh_proton,
             check_owned,
             cover,
             settings,
