@@ -332,7 +332,8 @@ footer p{max-width:80ch}
     <label>Situação<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei (qualquer status)</option><option value="semdata">Zerei ou abandonei, sem data</option></select></label>
     <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="quando">Zerados ou abandonados por último</option><option value="d">Adicionados recentemente</option><option value="y">Lançados recentemente</option><option value="n">Nome</option></select></label>
   </div>
-  <div class="bar2"><span id="count"></span><button class="btn" id="reset" type="button">Limpar filtros</button></div>
+  <div class="bar2"><span id="count"></span><span class="tools" style="margin:0"><button class="btn" id="reset" type="button">Limpar filtros</button><button class="btn" id="sheet" type="button" hidden title="Um arquivo do Excel com os jogos desta lista, com os filtros e a ordem de agora">Exportar para planilha</button></span></div>
+  <p class="appmsg" id="sheetmsg" role="status"></p>
   <table class="games"><thead><tr><th>Jogo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th><th class="seu">Seu status</th><th><span class="sr">Ações</span></th></tr></thead><tbody id="rows"></tbody></table>
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
 </div></section>
@@ -357,6 +358,7 @@ footer p{max-width:80ch}
 <script src="escolha.js"></script>
 <script src="compras.js"></script>
 <script src="numeros.js"></script>
+<script src="planilha.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -568,13 +570,18 @@ function row(g){
     <td class="n" data-l="Metacritic">${score}</td><td class="n" data-l="Campanha">${g.h?fmtH(g.h):E.searching&&g.b?'<span class="dim">buscando…</span>':g.mp?'<span class="dim">online</span>':'—'}</td><td class="n" data-l="Completo">${g.hf?fmtH(g.hf):'—'}</td><td class="n onde" data-l="Você jogou">${time}</td>
     <td class="seu"><div>${statusBox(g)}</div></td><td class="acao"><div>${playBtn(g)}${fixBtn(g)}</div></td></tr>`;
 }
-function list(){
+// Os jogos da lista completa, com os filtros e na ordem escolhida
+function listed(){
   const ended=g=>Numeros.ENDED.has(stOf(g))&&M.get(g.i).quando||'';
   const val=g=>g.mc&&g.h?g.mc/Math.log2(g.h+2):-1;
   const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,d:(a,b)=>(b.d||0)-(a.d||0)||(b.mc||0)-(a.mc||0),quando:(a,b)=>ended(b).localeCompare(ended(a))||(b.mc||0)-(a.mc||0),nota:(a,b)=>(M.get(b.i)?.nota??-1)-(M.get(a.i)?.nota??-1)||(b.mc||0)-(a.mc||0),y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
-  const L=G.filter(g=>pass(g)).sort(S2[st.sort]||S2.mc);
+  return G.filter(g=>pass(g)).sort(S2[st.sort]||S2.mc);
+}
+function list(){
+  const L=listed();
   const pages=Math.max(1,Math.ceil(L.length/PER));st.page=Math.min(st.page,pages-1);
   $('#count').textContent=`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo':'jogos'}`;
+  $('#sheet').hidden=!E.exportSheet;$('#sheet').disabled=!L.length;
   $('#pageinfo').textContent=`Página ${st.page+1} de ${pages}`;
   $('#prev').disabled=st.page===0;$('#next').disabled=st.page>=pages-1;
   // as capas que já estão na tela passam para as linhas novas, sem piscar
@@ -948,6 +955,12 @@ document.addEventListener('click',e=>{const fb=e.target.closest('[data-f]');if(f
 document.addEventListener('change',e=>{const w=e.target.closest('[data-k]');if(w)change(+w.dataset.g,w.dataset.k,w.value)});
 const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>relist({[k]:num?+e.target.value:e.target.value}));
 bind('#q','q');bind('#fs','lstyle',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fo','sort');
+$('#sheet').onclick=async()=>{
+  const b=$('#sheet'),L=listed(),say=t=>{$('#sheetmsg').textContent=t};
+  b.disabled=true;say('');
+  try{const p=await E.exportSheet(Planilha.rows(L,S,M,SNAME));if(p)say(`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo exportado':'jogos exportados'} para ${p}`)}catch(e){say(String(e))}
+  b.disabled=false;b.focus({preventScroll:true});
+};
 $('#prev').onclick=()=>{st.page--;list();$('#lista').scrollIntoView()};
 $('#next').onclick=()=>{st.page++;list();$('#lista').scrollIntoView()};
 $('#reset').onclick=()=>listOnly();
@@ -1007,6 +1020,7 @@ E.saveDates=async dates=>{
   try{const warn=await invoke('set_dates',{dates});stat(warn?'Salvo, mas a cópia de segurança falhou: '+warn:'');return true}
   catch(e){stat('Não consegui salvar as datas: '+e);return false}
 };
+E.exportSheet=linhas=>invoke('export_sheet',{linhas});
 E.saveTime=(id,time)=>invoke('set_time',{id,time});
 E.searchTimes=name=>invoke('search_times',{name});
 E.timeOf=name=>invoke('time_of',{name});
