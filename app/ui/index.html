@@ -117,7 +117,7 @@ canvas{display:block;width:100%;height:clamp(360px,52vh,560px)}
 .srow:hover,.srow[aria-pressed=true]{background:var(--panel)}
 .srow .bar{height:14px;border-radius:4px;background:var(--line);position:relative}
 label.quando{grid-column:1/-1;display:flex;flex-direction:row;gap:8px;white-space:nowrap;align-items:center;font-size:14px;color:var(--mute)}
-.quando input{flex:1;min-width:130px;min-height:38px;padding:4px 8px;font-size:14px;background:var(--bg);color-scheme:dark}
+.quando input{flex:1;min-width:130px;min-height:38px;padding:4px 8px;font-size:14px;background:var(--bg)}
 .nums{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .num{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .num.all{grid-column:1/-1}
@@ -498,7 +498,7 @@ function statusBox(g){
     const w=[['','Na Steam'],...WHERE.map(x=>[x,x])];if(m.onde&&!WHERE.includes(m.onde))w.push([m.onde,m.onde]);
     h+=`<select data-k="onde" data-g="${id}" aria-label="Onde jogou ${n}">${opts(w,m.onde||'')}</select><select data-k="nota" data-g="${id}" aria-label="Sua nota para ${n}">${opts(NOTAS,m.nota??'')}</select>`;
   }
-  if(Numeros.ENDED.has(m.status))h+=`<label class="quando">${m.status==='zerei'?'Zerei em':'Larguei em'}<input type="date" data-quando="${id}" min="1970-01-01" max="${isoToday()}" value="${m.quando||''}" aria-label="Quando você ${m.status==='zerei'?'zerou':'largou'} ${n}"></label>`;
+  if(Numeros.ENDED.has(m.status))h+=`<label class="quando">${m.status==='zerei'?'Zerei em':'Larguei em'}<input data-quando="${id}" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/aaaa" value="${m.quando?brDay(m.quando):''}" aria-label="Quando você ${m.status==='zerei'?'zerou':'largou'} ${n}, em dia, mês e ano"></label>`;
   return h;
 }
 const fixBtn=g=>`<button class="link" type="button" data-f="${g.i}" aria-label="Corrigir a duração de ${esc(g.n)}">Corrigir duração</button>`;
@@ -506,24 +506,27 @@ const markBox=g=>`<div class="mk">${statusBox(g)}${fixBtn(g)}</div>`;
 function change(id,k,v){
   const g=G.find(x=>x.i===id),old=M.get(id),m={...(old||{})};
   if(k==='status'){
-    m.status=v;m.quando=Numeros.dateFor(g||{},old,v,isoToday());
+    m.status=v;
     // a finished game without Steam hours was played somewhere else
     if(['joguei','zerei','abandonei'].includes(v)&&!m.onde&&!(g&&g.p>0)&&!(old&&PLAYED.has(old.status)))m.onde=WHERE[0];
-  }else if(k==='onde')m.onde=v||null;
+    m.quando=Numeros.dateFor(g||{},{...old,onde:m.onde},v,isoToday());
+  }else if(k==='onde'){m.onde=v||null;m.quando=Numeros.placeDate(g||{},m,m.onde)}
   else m.nota=v===''?null:+v;
   keep(id);commit(id,m.status?m:null);
 }
-// A data é digitada em partes, e cada parte já é uma data: salva sem redesenhar, para não tirar o campo da mão
-document.addEventListener('change',e=>{
+// A data é salva assim que fica completa, ou vazia, sem redesenhar, para não tirar o campo da mão
+document.addEventListener('input',e=>{
   const w=e.target.closest('[data-quando]');if(!w)return;
-  const id=+w.dataset.quando,old=M.get(id),v=w.value;
-  if(!old||w.validity.badInput||v&&!Numeros.validDate(v,isoToday()))return;
+  // as barras entram sozinhas; quem digitar as suas não fica com duas
+  if(e.inputType==='insertText'&&w.selectionStart===w.value.length)w.value=w.value.replace(/^(\d\d|\d\d?\/\d\d)$/,'$1/').replace('//','/');
+  const id=+w.dataset.quando,old=M.get(id),v=Numeros.typedDate(w.value,isoToday());
+  if(!old||v===null||v===(old.quando||''))return;
   const now={...old,quando:v||null};
   M.set(id,now);keep(id);numerosDraw();
   E.saveMark&&E.saveMark(id,now,()=>{M.set(id,old);E.refreshMarks()});
 });
 // o que ficou pela metade, ou no futuro, volta para o que está salvo
-document.addEventListener('focusout',e=>{const w=e.target.closest?.('[data-quando]');if(w)w.value=M.get(+w.dataset.quando)?.quando||''});
+document.addEventListener('focusout',e=>{const w=e.target.closest?.('[data-quando]');if(!w)return;const d=M.get(+w.dataset.quando)?.quando;w.value=d?brDay(d):''});
 // Datas preenchidas de uma vez com as da Steam: [id, data]. As que a pessoa mudou depois não são desfeitas
 let filled=[];
 const stillFilled=()=>filled.filter(([i,d])=>M.get(i)?.quando===d);
