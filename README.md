@@ -9,6 +9,7 @@ O que o app mostra:
 - **Já tenho?**: antes de comprar, você cola uma lista copiada da loja da Steam, e ele diz quais jogos já estão na sua biblioteca ou na da família;
 - **Novos na estante**: os jogos que acabaram de chegar, com a duração e botões para dizer em um clique o que fazer com cada um;
 - **O que jogo hoje?**: você diz quanto tempo tem, e ele sugere três jogos, com o motivo de cada um: dois do seu gosto e um para variar;
+- **Quase lá**: os jogos que você começou e não terminou, com quanto falta e há quanto tempo estão parados;
 - uma revisão rápida dos jogos que você já abriu, para dizer com um clique se zerou, largou ou ainda joga;
 - **Completar durações**: passa pelos jogos sem tempo de campanha, um por vez, já com os resultados do HowLongToBeat para escolher com um clique;
 - uma lista completa com filtros por estilo, mecânica, duração, nota e situação;

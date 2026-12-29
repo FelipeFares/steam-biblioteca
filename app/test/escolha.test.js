@@ -80,3 +80,30 @@ test('completar durações: quem entra e em que ordem', () => {
   const all = [ok, low, multi, done, noMc, high, ignored, none, want, searching];
   assert.deepEqual(E.toComplete(all, marks, times).map(g => g.i), [want, high, noMc, low, multi, done].map(g => g.i));
 });
+
+test('quase lá: o que você começou e quanto falta', () => {
+  const marks = new Map(), g = (o, status, onde) => { const x = game(o); if (status) marks.set(x.i, { status, onde }); return x; };
+  const far = g({ p: 10, h: 40 }), near = g({ p: 8, h: 10 }), little = g({ p: 1, h: 10 }), over = g({ p: 9.5, h: 10 });
+  const now = g({ p: 1, h: 10 }, 'jogando'), past = g({ p: 12, h: 10 }, 'jogando'), endless = g({ p: 200, h: 10 }, 'jogando');
+  const out = [
+    g({ p: 5, h: 10 }, 'zerei'), g({ p: 5, h: 10 }, 'abandonei'), g({ p: 5, h: 10 }, 'joguei'), g({ p: 5, h: 10 }, 'ignorar'),
+    g({ p: 5, h: 10, mu: 1 }), g({ p: 5, h: 10, mp: 1 }), g({ p: 5, h: null }), g({ p: 0, h: 10 }),
+    g({ p: 5, h: 10 }, 'jogando', 'PS5'), // as horas de lá a Steam não conta
+  ];
+  const r = E.almost([far, near, little, over, now, past, endless, ...out], marks);
+  assert.deepEqual(r.map(x => [x.g.i, x.left]), [[past.i, 0], [near.i, 2], [now.i, 9], [far.i, 30]]);
+  assert.deepEqual(r.map(x => x.done), [1, 0.8, 0.1, 0.25]);
+});
+
+test('quase lá: os parados há mais tempo primeiro, e os sem data no fim', () => {
+  const a = game({ p: 5, h: 10, u: 300 }), b = game({ p: 5, h: 10 }), c = game({ p: 5, h: 10, u: 100 });
+  assert.deepEqual(E.almost([a, b, c], new Map(), 'parados').map(x => x.g.i), [c.i, a.i, b.i]);
+});
+
+test('há quanto tempo o jogo está parado', () => {
+  const now = new Date(2026, 11, 29, 9), ago = (y, m, d) => E.idle(new Date(y, m - 1, d, 23).getTime() / 1000, now);
+  assert.equal(E.idle(undefined, now), '');
+  assert.deepEqual([ago(2026, 12, 29), ago(2026, 12, 28), ago(2026, 12, 20)], ['Você jogou hoje', 'Você jogou ontem', 'Você jogou há 9 dias']);
+  assert.deepEqual([ago(2026, 11, 20), ago(2026, 7, 1), ago(2025, 12, 29), ago(2023, 1, 5)], ['Parado há 1 mês', 'Parado há 5 meses', 'Parado há 1 ano', 'Parado há 3 anos']);
+  assert.equal(ago(2026, 12, 30), 'Você jogou hoje'); // relógio adiantado
+});

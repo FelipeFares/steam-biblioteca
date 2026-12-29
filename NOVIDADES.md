@@ -2,7 +2,7 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
-## 0.8.1
+## 0.9.1
 
 ### Melhorias
 
@@ -13,6 +13,13 @@ O que mudou em cada versão. A parte de cada uma vai para o texto da release no 
 - A data da Steam não fica mais em jogos marcados como jogados em outro lugar, como no PS5. A data que você digitou continua.
 - O campo da data é sempre dia/mês/ano, mesmo com o Windows em outro idioma.
 - Apagar a data pelo teclado agora funciona.
+- O menu do alto volta a caber numa linha quando há jogos novos.
+
+## 0.9.0
+
+### Melhorias
+
+- **Quase lá**: os jogos que você começou na Steam e não terminou, com quanto já andou, quantas horas faltam e há quanto tempo estão parados. Dá para ver primeiro os que faltam menos ou os parados há mais tempo.
 
 ## 0.8.0
 

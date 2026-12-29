@@ -20,7 +20,7 @@ a{color:var(--blue)}
 .wrap{max-width:1240px;margin:0 auto}
 .lead{color:var(--mute);max-width:70ch;margin:8px 0 0}
 nav{position:sticky;top:0;z-index:5;padding-inline:max(5vw,16px);background:#0b141ccc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:4px 18px;align-items:center;flex-wrap:wrap;padding:10px 0 6px}
+nav .wrap{display:flex;gap:4px 14px;align-items:center;flex-wrap:wrap;padding:10px 0 6px}
 nav b{font-family:"Barlow Condensed";font-size:21px;margin-right:auto}
 #ver{font:500 13px Barlow;color:var(--mute);white-space:nowrap}
 nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 4px}
@@ -35,6 +35,8 @@ nav a:hover{color:var(--blue)}
 .hojebar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:end;margin-top:14px}
 .check{flex-direction:row;align-items:center;gap:8px;min-height:44px;font-size:15px;color:var(--ink)}
 .check input{min-height:0;width:18px;height:18px;margin:0}
+.falta{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.falta i{display:block;height:100%;border-radius:4px;background:#3987c5}
 .revbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:20px;padding-top:16px;border-top:1px solid var(--line)}
 dialog{width:min(560px,calc(100vw - 32px));background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:20px 22px}
 dialog::backdrop{background:#060b10cc}
@@ -208,7 +210,7 @@ footer p{max-width:80ch}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#numeros">Estatísticas</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
+<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#quase">Quase lá</a><a href="#lista">Lista</a><a href="#numeros">Estatísticas</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
 
 <section class="band" id="novos" style="background:#0b141c" aria-labelledby="novost" hidden><div class="wrap">
   <div class="bar2" style="margin:0"><h2 id="novost">Novos na estante</h2><button class="btn" id="novosoff" type="button">Dispensar</button></div>
@@ -304,14 +306,22 @@ footer p{max-width:80ch}
   <p class="appmsg" id="datamsg" role="status"></p>
 </dialog>
 
-<section class="band" id="proximos"><div class="wrap">
+<section class="band" id="quase"><div class="wrap">
+  <h2>Quase lá</h2>
+  <p class="lead">Jogos que você começou na Steam e não terminou, com quanto falta para zerar pela duração do HowLongToBeat. Respeita o estilo escolhido no mapa ou em Estilos.</p>
+  <div class="chips" id="quaseo"></div>
+  <div class="picks" id="quasep"></div>
+  <div class="tools"><button class="btn" id="quasem" type="button" hidden></button></div>
+</div></section>
+
+<section class="band" id="proximos" style="background:#0b141c"><div class="wrap">
   <h2>Mais sugestões</h2>
   <p class="lead" id="picklead">Jogos que você ainda não jogou, começando pelos marcados como “Quero jogar”. Respeita o estilo escolhido no mapa ou em Estilos; “Não me interessa” tira o jogo daqui.</p>
   <div class="chips" id="pickmode"></div>
   <div class="picks" id="picks"></div>
 </div></section>
 
-<section class="band" id="lista" style="background:#0b141c"><div class="wrap">
+<section class="band" id="lista"><div class="wrap">
   <h2>Lista completa</h2>
   <div class="filters">
     <label class="busca">Buscar<input id="q" type="search" placeholder="Nome do jogo"></label>
@@ -327,7 +337,7 @@ footer p{max-width:80ch}
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
 </div></section>
 
-<section class="band" id="numeros"><div class="wrap">
+<section class="band" id="numeros" style="background:#0b141c"><div class="wrap">
   <h2>Suas estatísticas</h2>
   <p class="lead">Contas feitas com seus status, suas notas e as horas que a Steam registrou. Quanto mais jogos você marcar, mais elas dizem.</p>
   <div class="kpis" id="numk"></div>
@@ -354,7 +364,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const PAL=['#ff6b4a','#f28c28','#ffd166','#c9e265','#66d17a','#2ec4b6','#4cc9f0','#66c0f4','#4895ef','#7b8cff','#b28dff','#e07be0','#ff7aa8','#d4a373','#a3b18a','#90e0ef','#ffb4a2','#e9c46a','#8ecae6','#cdb4db','#b8c0ff'];
 const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace('.',','):Math.round(h))+' h';
 const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
-const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos',lstyle:-1};
+const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos',lstyle:-1,quase:'falta'};
 let S=[],G=[],pts=[];
 const E=window.estante={canPlay:false,play:null};
 const M=E.marks=new Map(); // id -> {status, onde, nota, quando}
@@ -478,9 +488,9 @@ function picks(same){
   $('#picks').innerHTML=L.length?L.map(g=>card(g)).join(''):`<p class="dim">${E.searching&&G.some(g=>g.b)?WAIT:'Nenhum jogo não jogado deste estilo combina com essa opção.'}</p>`;
 }
 const kindYear=g=>`<div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>`;
-function card(g,why){
+function card(g,why,top=''){
   return `<article class="card">${kindYear(g)}
-  <h3><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a></h3>
+  <h3><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a></h3>${top}
   <div class="meta">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span>Steam ${g.st}% positivas</span>`:''}${g.h?`<span>${fmtH(g.h)} de campanha</span>`:''}${g.hf?`<span>${fmtH(g.hf)} para 100%</span>`:''}</div>
   <div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${why?.length?`<ul class="why">${why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${playBtn(g)}${markBox(g)}</article>`;
 }
@@ -620,7 +630,7 @@ function numerosDraw(){
 }
 const rest=L=>L.length>HMAX?`<p class="note">E mais ${many(L.length-HMAX,'estilo','estilos')} com menos.</p>`:'';
 
-function render(same){save();legend();draw();novosDraw();hojeDraw();picks(same);list();numerosDraw();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.lstyle}
+function render(same){save();legend();draw();novosDraw();hojeDraw();quaseDraw();picks(same);list();numerosDraw();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.lstyle}
 // Durações corrigidas: valem no lugar da automática, que continua guardada em g.auto
 function applyTimes(){
   for(const g of G){
@@ -863,6 +873,29 @@ $('#hojet').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;st.hoj
 $('#hojes').onchange=e=>{st.hojeStyle=+e.target.value;hojeNew()};
 $('#hojen').onchange=e=>{st.hojeNoScore=e.target.checked;hojeNew()};
 $('#hojeo').onclick=()=>{if(today.picks.length)for(const x of today.picks)seen.add(x.g.i);else seen.clear();hojePick();hojeDraw()};
+
+// Quase lá: o que já foi começado, e quanto falta
+const QORD=[['falta','Falta menos'],['parados','Parados há mais tempo']],QMAX=8;
+let onAlmost=new Map(),allAlmost=false; // id -> o que está na tela, para quem acabou de mudar de status não sumir
+function quaseDraw(){
+  const L=Escolha.almost(G.filter(inStyle),M,st.quase),has=new Set(L.map(x=>x.g.i));
+  $('#quaseo').innerHTML=QORD.map(([k,t])=>`<button class="chip" type="button" data-q="${k}" aria-pressed="${st.quase===k}">${t}</button>`).join('');
+  let show=allAlmost?L:L.slice(0,QMAX);
+  const stay=[...onAlmost.values()].filter(x=>kept.has(x.g.i)&&!has.has(x.g.i)&&inStyle(x.g));
+  for(const x of stay)show.splice(Math.min(x.at,show.length),0,x);
+  show=show.map((x,at)=>({...x,at}));
+  onAlmost=new Map(show.map(x=>[x.g.i,x]));
+  const now=new Date();
+  $('#quasep').innerHTML=show.map(x=>{
+    const pct=Math.round(x.done*100);
+    return card(x.g,[x.left?`Faltam cerca de ${fmtH(x.left)}`:'Já passou da duração típica: deve faltar pouco',Escolha.idle(x.g.u,now)].filter(Boolean),
+      `<div class="falta" role="img" aria-label="${pct}% da campanha"><i style="width:${pct}%"></i></div><div class="meta">${pct}% · você jogou ${fmtH(x.g.p)}</div>`)}).join('')
+    ||`<p class="dim">${E.searching&&G.some(g=>g.b)?WAIT:st.style>=0?'Nenhum jogo começado deste estilo está nesse ponto.':'Nenhum jogo começado está nesse ponto. Quem você marcar como “Jogando” também aparece aqui.'}</p>`;
+  $('#quasem').hidden=L.length<=QMAX;
+  $('#quasem').textContent=allAlmost?'Mostrar menos':`Mostrar todos os ${L.length.toLocaleString('pt-BR')}`;
+}
+$('#quaseo').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;st.quase=b.dataset.q;onAlmost.clear();save();quaseDraw();$(`#quaseo [data-q="${st.quase}"]`).focus()};
+$('#quasem').onclick=()=>{allAlmost=!allAlmost;onAlmost.clear();quaseDraw();$('#quasem').focus({preventScroll:true});if(!allAlmost)$('#quase').scrollIntoView()};
 
 // Revisão rápida: um jogo por vez, um clique por resposta
 const rev={queue:[],at:0,done:[]};
