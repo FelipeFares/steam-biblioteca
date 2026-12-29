@@ -2,6 +2,15 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 0.8.0
+
+### Melhorias
+
+- **Datas**: ao marcar “Zerei” ou “Abandonei”, o app guarda quando foi, usando a última vez que você jogou na Steam. Quem estava “Jogando” em outro lugar fica com a data de hoje. Dá para corrigir ou apagar em cada jogo.
+- **Ano a ano**, em Suas estatísticas: quantos jogos você zerou e abandonou em cada ano.
+- Na lista completa, um filtro para os zerados ou abandonados que estão sem data, e a ordem dos terminados por último.
+- A revisão rápida mostra quando você jogou cada jogo pela última vez.
+
 ## 0.7.0
 
 ### Melhorias

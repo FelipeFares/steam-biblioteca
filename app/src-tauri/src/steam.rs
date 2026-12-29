@@ -453,13 +453,24 @@ fn local_config(steam: &Path, account: &str) -> Option<Kv> {
 
 /// Minutes played of each game.
 fn played(v: &Kv) -> HashMap<u32, i64> {
+    per_app(v, "Playtime")
+}
+
+/// When each game was last played (Unix time). Steam writes a small number, like 86400, when it doesn't know.
+fn last_played(v: &Kv) -> HashMap<u32, i64> {
+    let mut out = per_app(v, "LastPlayed");
+    out.retain(|_, t| *t > 1_000_000_000);
+    out
+}
+
+fn per_app(v: &Kv, key: &str) -> HashMap<u32, i64> {
     let apps = ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"]
         .iter()
         .try_fold(v, |acc, k| acc.get(k));
     let mut out = HashMap::new();
     if let Some(Kv::Map(m)) = apps {
         for (k, a) in m {
-            if let (Ok(id), Some(pt)) = (k.parse::<u32>(), a.get("Playtime").and_then(|x| x.int())) {
+            if let (Ok(id), Some(pt)) = (k.parse::<u32>(), a.get(key).and_then(|x| x.int())) {
                 out.insert(id, pt);
             }
         }
@@ -496,6 +507,8 @@ pub struct Game {
     pub steam_pct: Option<i64>,
     pub year: Option<i32>,
     pub played_min: i64,
+    /// Unix time; none when Steam doesn't know
+    pub last_played: Option<i64>,
 }
 
 fn licensed_apps(steam: &Path) -> Result<HashSet<u32>, String> {
@@ -515,7 +528,9 @@ pub fn read_library(steam: &Path, chosen: Option<&str>, tag_names: &HashMap<i64,
     let account = account_id(steam, chosen)?;
     let apps = read_appinfo(steam)?;
     let (licensed, shown) = (licensed_apps(steam)?, shown_apps(steam)?);
-    let pt = local_config(steam, &account).map(|v| played(&v)).unwrap_or_default();
+    let local = local_config(steam, &account);
+    let pt = local.as_ref().map(played).unwrap_or_default();
+    let last = local.as_ref().map(last_played).unwrap_or_default();
     let bad = Regex::new(
         r"(?i)(public test|test server|experimental server|dedicated server|technical test|\bbeta\b|playtest|test environment|\bPTS\b|\bsdk\b|soundtrack|benchmark)",
     )
@@ -555,6 +570,7 @@ pub fn read_library(steam: &Path, chosen: Option<&str>, tag_names: &HashMap<i64,
             steam_pct: positive("review_percentage"),
             year: rel.map(year_of),
             played_min: *pt.get(id).unwrap_or(&0),
+            last_played: last.get(id).copied(),
         });
     }
     games.sort_by_key(|g| g.name.to_lowercase());
@@ -892,6 +908,16 @@ mod tests {
         let games = read_library(&steam_path(None).unwrap(), None, &HashMap::new()).unwrap();
         println!("{} jogos", games.len());
         assert!(!games.is_empty());
+    }
+
+    #[test]
+    fn last_played_skips_what_steam_does_not_know() {
+        let v = parse_text_vdf(
+            r#""UserLocalConfigStore" { "Software" { "Valve" { "Steam" { "apps" {
+                "10" { "LastPlayed" "1556910000" "Playtime" "5" } "20" { "LastPlayed" "86400" } "30" { "Playtime" "9" } } } } } }"#,
+        );
+        assert_eq!(last_played(&v), HashMap::from([(10, 1_556_910_000)]));
+        assert_eq!(played(&v), HashMap::from([(10, 5), (30, 9)]));
     }
 
     #[test]

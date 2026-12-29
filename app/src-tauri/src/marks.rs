@@ -22,6 +22,9 @@ pub struct Mark {
     pub onde: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub nota: Option<u8>,
+    /// The day the game was finished or dropped, as AAAA-MM-DD; none when unknown.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quando: Option<String>,
 }
 
 impl Mark {
@@ -31,6 +34,10 @@ impl Mark {
         }
         if self.nota.is_some_and(|n| n > 10) {
             return Err("a nota vai de 0 a 10".into());
+        }
+        // chrono alone would take "2026-1-2", which doesn't sort as text
+        if self.quando.as_ref().is_some_and(|d| d.len() != 10 || chrono::NaiveDate::parse_from_str(d, "%Y-%m-%d").is_err()) {
+            return Err("a data precisa ser como 2026-12-31".into());
         }
         Ok(())
     }
@@ -114,7 +121,7 @@ pub fn load(dir: &Path) -> Result<Shelf, String> {
     let old: BTreeMap<u32, String> = serde_json::from_slice(&b).map_err(|e| format!("{OLD_FILE}: {e}"))?;
     let jogos = old
         .into_iter()
-        .map(|(id, onde)| (id, Mark { status: "joguei".into(), onde: Some(onde), nota: None }))
+        .map(|(id, onde)| (id, Mark { status: "joguei".into(), onde: Some(onde), nota: None, quando: None }))
         .collect();
     let shelf = Shelf { jogos, ..Default::default() };
     save(dir, &shelf)?;
@@ -132,7 +139,13 @@ pub fn import(dir: &Path, bytes: &[u8]) -> Result<usize, String> {
     let mut all = load(dir)?;
     write(&dir.join("estante.antes-da-importacao.json"), &all)?;
     let n = new.jogos.keys().chain(new.duracoes.keys()).collect::<std::collections::BTreeSet<_>>().len();
-    all.jogos.extend(new.jogos);
+    for (id, mut m) in new.jogos {
+        // a copy from before the dates existed says nothing about them
+        if let Some(old) = all.jogos.get(&id).filter(|o| m.quando.is_none() && o.status == m.status) {
+            m.quando = old.quando.clone();
+        }
+        all.jogos.insert(id, m);
+    }
     all.duracoes.extend(new.duracoes);
     save(dir, &all)?;
     Ok(n)
@@ -183,7 +196,7 @@ mod tests {
         }
     }
     fn mark(status: &str, nota: Option<u8>) -> Mark {
-        Mark { status: status.into(), onde: None, nota }
+        Mark { status: status.into(), onde: None, nota, quando: None }
     }
 
     fn shelf<const N: usize>(m: [(u32, Mark); N]) -> Shelf {
@@ -195,7 +208,7 @@ mod tests {
         let t = Tmp::new("migra");
         std::fs::write(t.0.join(OLD_FILE), r#"{"70":"Antes de ter Steam","501300":"PS5"}"#).unwrap();
         let m = load(&t.0).unwrap();
-        assert_eq!(m.jogos[&501300], Mark { status: "joguei".into(), onde: Some("PS5".into()), nota: None });
+        assert_eq!(m.jogos[&501300], Mark { status: "joguei".into(), onde: Some("PS5".into()), nota: None, quando: None });
         assert_eq!(m.jogos.len(), 2);
         // from then on only the new file counts
         std::fs::write(t.0.join(OLD_FILE), "{}").unwrap();
@@ -225,6 +238,21 @@ mod tests {
             assert!(import(&t.0, bad.as_bytes()).is_err(), "{bad}");
         }
         assert_eq!(load(&t.0).unwrap(), m);
+    }
+
+    #[test]
+    fn dates_are_kept() {
+        let t = Tmp::new("datas");
+        let dated = |status, d: &str| Mark { quando: Some(d.into()), ..mark(status, None) };
+        save(&t.0, &shelf([(1, dated("zerei", "2026-12-31")), (2, dated("zerei", "2019-05-03")), (3, dated("zerei", "2020-02-29"))])).unwrap();
+        // a file from a version without dates: the date stays while the status is the same
+        import(&t.0, br#"{"versao":1,"jogos":{"1":{"status":"zerei","nota":8},"2":{"status":"quero"},"3":{"status":"zerei","quando":"2021-01-01"}}}"#).unwrap();
+        let m = load(&t.0).unwrap().jogos;
+        assert_eq!((m[&1].quando.as_deref(), m[&1].nota), (Some("2026-12-31"), Some(8)));
+        assert_eq!((m[&2].quando.as_deref(), m[&3].quando.as_deref()), (None, Some("2021-01-01")));
+        for bad in ["2026-02-30", "2026-1-2", "31/12/2026", "", "2026-12-31T00"] {
+            assert!(dated("zerei", bad).check().is_err(), "{bad}");
+        }
     }
 
     #[test]

@@ -116,6 +116,8 @@ canvas{display:block;width:100%;height:clamp(360px,52vh,560px)}
 .srow{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.5em 5.5em;gap:12px;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:left;width:100%}
 .srow:hover,.srow[aria-pressed=true]{background:var(--panel)}
 .srow .bar{height:14px;border-radius:4px;background:var(--line);position:relative}
+label.quando{grid-column:1/-1;display:flex;flex-direction:row;gap:8px;white-space:nowrap;align-items:center;font-size:14px;color:var(--mute)}
+.quando input{flex:1;min-width:130px;min-height:38px;padding:4px 8px;font-size:14px;background:var(--bg);color-scheme:dark}
 .nums{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
 .num{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
 .num.all{grid-column:1/-1}
@@ -317,8 +319,8 @@ footer p{max-width:80ch}
     <label>Mecânica<select id="fm"></select></label>
     <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option><option value="fixed">Corrigida por mim</option></select></label>
     <label>Nota mínima (Metacritic)<select id="fn"><option value="0">Qualquer</option><option value="60">60+</option><option value="75">75+</option><option value="85">85+</option><option value="90">90+</option><option value="-1">Sem nota</option></select></label>
-    <label>Situação<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei (qualquer status)</option></select></label>
-    <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="d">Adicionados recentemente</option><option value="y">Lançados recentemente</option><option value="n">Nome</option></select></label>
+    <label>Situação<select id="fp"><option value="">Todos</option><option value="0">Nunca joguei</option><option value="1">Já joguei (qualquer status)</option><option value="semdata">Zerei ou abandonei, sem data</option></select></label>
+    <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="quando">Zerados ou abandonados por último</option><option value="d">Adicionados recentemente</option><option value="y">Lançados recentemente</option><option value="n">Nome</option></select></label>
   </div>
   <div class="bar2"><span id="count"></span><button class="btn" id="reset" type="button">Limpar filtros</button></div>
   <table class="games"><thead><tr><th>Jogo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th><th class="seu">Seu status</th><th><span class="sr">Ações</span></th></tr></thead><tbody id="rows"></tbody></table>
@@ -331,6 +333,7 @@ footer p{max-width:80ch}
   <div class="kpis" id="numk"></div>
   <div class="nums">
     <div class="num all" id="numcrit"></div>
+    <div class="num all" id="numano"></div>
     <div class="num" id="numfim"></div>
     <div class="num" id="numh"></div>
   </div>
@@ -354,7 +357,7 @@ const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
 const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',sort:'mc',page:0,pick:'curtos',lstyle:-1};
 let S=[],G=[],pts=[];
 const E=window.estante={canPlay:false,play:null};
-const M=E.marks=new Map(); // id -> {status, onde, nota}
+const M=E.marks=new Map(); // id -> {status, onde, nota, quando}
 const STATUS=[['quero','Quero jogar'],['jogando','Jogando'],['joguei','Já joguei'],['zerei','Zerei'],['abandonei','Abandonei'],['ignorar','Não me interessa']];
 const SNAME=Object.fromEntries(STATUS);
 const PLAYED=Escolha.PLAYED;
@@ -382,6 +385,7 @@ function pass(g){
   if(st.played&&!keptL.has(g.i)){
     if(st.played==='0'&&(pl(g)||skip(g)))return false;
     if(st.played==='1'&&!pl(g))return false;
+    if(st.played==='semdata'&&!(Numeros.ENDED.has(stOf(g))&&!M.get(g.i).quando))return false;
     if(st.played.startsWith('s:')&&stOf(g)!==st.played.slice(2))return false;
   }
   return true;
@@ -484,7 +488,9 @@ function card(g,why){
 const PER=50;
 const opts=(list,cur)=>list.map(([v,t])=>`<option value="${esc(v)}"${String(v)===String(cur)?' selected':''}>${esc(t)}</option>`).join('');
 const NOTAS=[['','Sem nota'],...Array.from({length:11},(_,i)=>[10-i,'Nota '+(10-i)])];
-const mine=g=>{const m=M.get(g.i);return m?[SNAME[m.status],PLAYED.has(m.status)&&m.onde,PLAYED.has(m.status)&&m.nota!=null&&'nota '+m.nota].filter(Boolean).join(' · '):''};
+const brDay=d=>d.split('-').reverse().join('/');
+const isoToday=()=>Numeros.iso(new Date());
+const mine=g=>{const m=M.get(g.i);return m?[SNAME[m.status],PLAYED.has(m.status)&&m.onde,PLAYED.has(m.status)&&m.nota!=null&&'nota '+m.nota,Numeros.ENDED.has(m.status)&&m.quando&&'em '+brDay(m.quando)].filter(Boolean).join(' · '):''};
 function statusBox(g){
   const m=M.get(g.i)||{},id=g.i,n=esc(g.n);
   let h=`<select data-k="status" data-g="${id}" aria-label="Status de ${n}">${opts([['','Sem status'],...STATUS],m.status||'')}</select>`;
@@ -492,6 +498,7 @@ function statusBox(g){
     const w=[['','Na Steam'],...WHERE.map(x=>[x,x])];if(m.onde&&!WHERE.includes(m.onde))w.push([m.onde,m.onde]);
     h+=`<select data-k="onde" data-g="${id}" aria-label="Onde jogou ${n}">${opts(w,m.onde||'')}</select><select data-k="nota" data-g="${id}" aria-label="Sua nota para ${n}">${opts(NOTAS,m.nota??'')}</select>`;
   }
+  if(Numeros.ENDED.has(m.status))h+=`<label class="quando">${m.status==='zerei'?'Zerei em':'Larguei em'}<input type="date" data-quando="${id}" min="1970-01-01" max="${isoToday()}" value="${m.quando||''}" aria-label="Quando você ${m.status==='zerei'?'zerou':'largou'} ${n}"></label>`;
   return h;
 }
 const fixBtn=g=>`<button class="link" type="button" data-f="${g.i}" aria-label="Corrigir a duração de ${esc(g.n)}">Corrigir duração</button>`;
@@ -499,13 +506,24 @@ const markBox=g=>`<div class="mk">${statusBox(g)}${fixBtn(g)}</div>`;
 function change(id,k,v){
   const g=G.find(x=>x.i===id),old=M.get(id),m={...(old||{})};
   if(k==='status'){
-    m.status=v;
+    m.status=v;m.quando=Numeros.dateFor(g||{},old,v,isoToday());
     // a finished game without Steam hours was played somewhere else
     if(['joguei','zerei','abandonei'].includes(v)&&!m.onde&&!(g&&g.p>0)&&!(old&&PLAYED.has(old.status)))m.onde=WHERE[0];
   }else if(k==='onde')m.onde=v||null;
   else m.nota=v===''?null:+v;
   keep(id);commit(id,m.status?m:null);
 }
+// A data é digitada em partes, e cada parte já é uma data: salva sem redesenhar, para não tirar o campo da mão
+document.addEventListener('change',e=>{
+  const w=e.target.closest('[data-quando]');if(!w)return;
+  const id=+w.dataset.quando,old=M.get(id),v=w.value;
+  if(!old||w.validity.badInput||v&&!Numeros.validDate(v,isoToday()))return;
+  const now={...old,quando:v||null};
+  M.set(id,now);keep(id);numerosDraw();
+  E.saveMark&&E.saveMark(id,now,()=>{M.set(id,old);E.refreshMarks()});
+});
+// o que ficou pela metade, ou no futuro, volta para o que está salvo
+document.addEventListener('focusout',e=>{const w=e.target.closest?.('[data-quando]');if(w)w.value=M.get(+w.dataset.quando)?.quando||''});
 function commit(id,now){
   const old=M.get(id);
   const put=x=>{if(x)M.set(id,x);else M.delete(id);E.refreshMarks()};
@@ -529,8 +547,9 @@ function row(g){
     <td class="seu"><div>${statusBox(g)}</div></td><td class="acao"><div>${playBtn(g)}${fixBtn(g)}</div></td></tr>`;
 }
 function list(){
+  const ended=g=>Numeros.ENDED.has(stOf(g))&&M.get(g.i).quando||'';
   const val=g=>g.mc&&g.h?g.mc/Math.log2(g.h+2):-1;
-  const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,d:(a,b)=>(b.d||0)-(a.d||0)||(b.mc||0)-(a.mc||0),nota:(a,b)=>(M.get(b.i)?.nota??-1)-(M.get(a.i)?.nota??-1)||(b.mc||0)-(a.mc||0),y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
+  const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,d:(a,b)=>(b.d||0)-(a.d||0)||(b.mc||0)-(a.mc||0),quando:(a,b)=>ended(b).localeCompare(ended(a))||(b.mc||0)-(a.mc||0),nota:(a,b)=>(M.get(b.i)?.nota??-1)-(M.get(a.i)?.nota??-1)||(b.mc||0)-(a.mc||0),y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
   const L=G.filter(g=>pass(g)).sort(S2[st.sort]||S2.mc);
   const pages=Math.max(1,Math.ceil(L.length/PER));st.page=Math.min(st.page,pages-1);
   $('#count').textContent=`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo':'jogos'}`;
@@ -559,6 +578,14 @@ function numerosDraw(){
     :`<h3>${c.n<5?'Você e a crítica':Math.abs(d)<3?'Suas notas batem com as da crítica':d>0?'Você é mais generoso que a crítica':'Você é mais exigente que a crítica'}</h3>
     <p class="dim">${c.n<5?`Só ${many(c.n,'jogo tem','jogos têm')} a sua nota e a do Metacritic. Com cinco, já dá para comparar.`:`Em ${br(c.n)} jogos com as duas notas, a sua fica em média ${d?many(Math.abs(d),'ponto','pontos')+(d>0?' acima':' abaixo'):'igual'}, com a sua nota vezes 10.`} A barra é o tamanho da diferença.</p>
     <div class="lados">${side('Você gostou mais',c.mais,'sim1','Nenhum jogo por enquanto.')}${side('A crítica gostou mais',c.menos,'nao1','Nenhum jogo por enquanto.')}</div>`;
+
+  const A=r.anos,ymax=Math.max(1,...A.map(e=>e.zerei+e.abandonei)),year=new Date().getFullYear(),now=A.find(a=>a.ano===year);
+  $('#numano').innerHTML=!A.length&&!r.semData?'<h3>Ano a ano</h3><p class="dim">Marque jogos como “Zerei” ou “Abandonei” para ver quantos foram em cada ano.</p>'
+    :`<h3>${now?.zerei?`Você zerou ${many(now.zerei,'jogo','jogos')} em ${year}`:'Ano a ano'}</h3>
+    <p class="dim">A data vem da última vez que você jogou na Steam. Dá para corrigir em cada jogo, na lista completa.</p>
+    ${A.length?`<div class="lenda"><span><i class="sim1"></i>Zerados</span><span><i class="nao1"></i>Abandonados</span></div>
+    <ul class="linhas">${A.slice(0,HMAX).map(e=>`<li><span>${e.ano}</span><span class="v">${many(e.zerei,'zerado','zerados')} · ${many(e.abandonei,'abandonado','abandonados')}</span>${bars(['sim1',e.zerei/ymax*98],['nao1',e.abandonei/ymax*98])}</li>`).join('')}</ul>${A.length>HMAX?`<p class="note">E mais ${many(A.length-HMAX,'ano','anos')} antes de ${A[HMAX-1].ano}.</p>`:''}`:''}
+    ${r.semData?`<p class="note">${many(r.semData,'jogo zerado ou abandonado está','jogos zerados ou abandonados estão')} sem data. <button class="link" type="button" id="numsem">Ver na lista</button></p>`:''}`;
 
   const top=Math.max(1,...r.estilos.map(e=>e.zerei+e.abandonei)),l=r.larga;
   $('#numfim').innerHTML=!r.estilos.length?'<h3>Como seus jogos terminam</h3><p class="dim">Marque jogos como “Zerei” ou “Abandonei” para ver quais estilos você leva até o fim.</p>'
@@ -836,7 +863,7 @@ function revShow(){
   $('#revt').textContent=g.n;
   $('#revmeta').textContent=[S[g.s][1],g.y,g.mc&&'Metacritic '+g.mc].filter(Boolean).join(' · ');
   const time=g.h?` A campanha dura ${fmtH(g.h)}.`:'';
-  $('#revq').textContent=(g.p>0?`Você jogou ${fmtH(g.p)}.`:`Você já jogou${m?.onde?' ('+m.onde+')':''}.`)+time+(h==='zerei'?' Zerou?':h==='quero'?' Mal começou: ainda quer jogar?':' Como ficou?');
+  $('#revq').textContent=(g.p>0?`Você jogou ${fmtH(g.p)}${g.u?', a última vez em '+brDay(Numeros.iso(new Date(g.u*1000))):''}.`:`Você já jogou${m?.onde?' ('+m.onde+')':''}.`)+time+(h==='zerei'?' Zerou?':h==='quero'?' Mal começou: ainda quer jogar?':' Como ficou?');
   $('#revnota').innerHTML=opts(NOTAS,m?.nota??'');
   $('#revbtns').innerHTML=REVBTN.map(([k,t],i)=>`<button class="btn${k===h?' hint':''}" type="button" data-r="${k}" title="Tecla ${i+1}">${i+1}. ${t}</button>`).join('');
   $(`#revbtns [data-r="${h||'zerei'}"]`).focus();
@@ -846,10 +873,11 @@ function revAnswer(k){
   const old=M.get(g.i),v=$('#revnota').value;
   rev.done[rev.at]={id:g.i,old};
   rev.at++;
-  commit(g.i,{...(old||{}),status:k,nota:v===''?null:+v});
+  commit(g.i,{...(old||{}),status:k,nota:v===''?null:+v,quando:Numeros.dateFor(g,old,k,isoToday())});
   revShow();
 }
 let revFrom='#revgo'; // o botão que abriu a revisão: o foco volta para lá
+$('#numano').onclick=e=>{if(!e.target.closest('#numsem'))return;listOnly({played:'semdata'});$('#lista').scrollIntoView({behavior:'smooth'})};
 $('#numrevgo').onclick=()=>{$('#revgo').click();revFrom='#numrevgo'};
 $('#revgo').onclick=()=>{revFrom='#revgo';rev.queue=Escolha.toReview(G,M);rev.at=0;rev.done=[];$('#revmsg').textContent='';$('#rev').showModal();revShow()};
 $('#revbtns').onclick=e=>{const b=e.target.closest('[data-r]');if(b)revAnswer(b.dataset.r)};
