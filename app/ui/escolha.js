@@ -81,6 +81,35 @@
     return '';
   }
 
+  // Games started on Steam and not finished, with how much is left. By time left, or ('parados') by time without playing.
+  // Below a quarter it was only a taste, and near the end, without a status, most likely finished: that is for the
+  // review to ask. Whoever says "jogando" stays, even a little past the usual time.
+  function almost(games, marks, order) {
+    const out = [];
+    for (const g of games) {
+      const m = marks.get(g.i) || {}, s = m.status || '';
+      if (!(g.p > 0 && g.h) || g.mp || g.mu || m.onde || !['', 'quero', 'jogando'].includes(s)) continue;
+      const part = g.p / g.h;
+      if (s === 'jogando' ? part > 1.5 : part < 0.25 || part >= 0.9) continue;
+      out.push({ g, left: Math.max(0, g.h - g.p), done: Math.min(1, part) });
+    }
+    const near = (a, b) => a.left - b.left || b.done - a.done;
+    return out.sort(order === 'parados' ? (a, b) => (a.g.u || Infinity) - (b.g.u || Infinity) || near(a, b) : near);
+  }
+
+  // How long since the game was last played (Unix time).
+  function idle(u, now) {
+    if (!u) return '';
+    const d = new Date(u * 1000), at = x => Date.UTC(x.getFullYear(), x.getMonth(), x.getDate());
+    const days = Math.round((at(now) - at(d)) / 864e5);
+    if (days <= 0) return 'Você jogou hoje';
+    if (days === 1) return 'Você jogou ontem';
+    const months = (now.getFullYear() - d.getFullYear()) * 12 + now.getMonth() - d.getMonth() - (now.getDate() < d.getDate() ? 1 : 0);
+    if (months < 1) return `Você jogou há ${days} dias`;
+    const years = Math.floor(months / 12);
+    return 'Parado há ' + (years ? years + (years === 1 ? ' ano' : ' anos') : months + (months === 1 ? ' mês' : ' meses'));
+  }
+
   // Games without a time that the user hasn't settled yet, leaving out the ones (b) still to be searched. The ones that could be suggested come
   // first, then the multiplayer-only ones, which rarely have a time, then the ones already played.
   const toComplete = (games, marks, times) => {
@@ -91,5 +120,5 @@
       .sort((a, b) => group(a) - group(b) || quality(b) - quality(a));
   };
 
-  root.Escolha = { PLAYED, statusOf, played, candidate, taste, usual, luck, choose, toReview, hint, toComplete };
+  root.Escolha = { PLAYED, statusOf, played, candidate, taste, usual, luck, choose, toReview, hint, almost, idle, toComplete };
 })(typeof window === 'undefined' ? globalThis : window);
