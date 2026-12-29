@@ -21,6 +21,31 @@
     return old?.status === 'jogando' ? today : null;
   }
 
+  // The date to keep when the place changes: the one from Steam says nothing about another place.
+  function placeDate(g, m, onde) {
+    const steam = g.u ? iso(new Date(g.u * 1000)) : null;
+    return onde && m.quando === steam ? null : m.quando || null;
+  }
+
+  // What was typed as dia/mês/ano: the date, '' for an empty field, null while it is no date.
+  // The field of the browser follows the language of Windows, and would swap day and month.
+  function typedDate(text, today) {
+    const v = text.trim(), p = v.match(/^(\d\d?)[/.-](\d\d?)[/.-](\d{4})$/) || v.match(/^(\d\d)(\d\d)(\d{4})$/);
+    if (!v || !p) return v ? null : '';
+    const [d, m, y] = [+p[1], +p[2], +p[3]], t = new Date(y, m - 1, d);
+    return t.getMonth() === m - 1 && t.getDate() === d && validDate(iso(t), today) ? iso(t) : null;
+  }
+
+  // [id, date] of the games without a date for which Steam knows the last time played
+  function missingDates(games, marks, today) {
+    return games.flatMap(g => {
+      const m = marks.get(g.i);
+      if (!m || m.quando || !ENDED.has(m.status)) return [];
+      const d = dateFor(g, { onde: m.onde }, m.status, today);
+      return d ? [[g.i, d]] : [];
+    });
+  }
+
   function stats(games, marks) {
     const n = { zerei: 0, abandonei: 0, jogando: 0, joguei: 0 };
     const styles = new Map();
@@ -68,5 +93,5 @@
     };
   }
 
-  root.Numeros = { stats, dateFor, validDate, iso, ENDED };
+  root.Numeros = { stats, dateFor, placeDate, typedDate, missingDates, validDate, iso, ENDED };
 })(typeof window === 'undefined' ? globalThis : window);

@@ -132,6 +132,20 @@ pub fn save(dir: &Path, shelf: &Shelf) -> Result<(), String> {
     write(&dir.join(FILE), shelf)
 }
 
+/// Changes the dates of many finished or dropped games (none takes the date out): all of them, or
+/// none when one is wrong.
+pub fn set_dates(all: &mut Shelf, dates: BTreeMap<u32, Option<String>>) -> Result<(), String> {
+    let mut new = all.jogos.clone();
+    for (id, quando) in dates {
+        if let Some(m) = new.get_mut(&id).filter(|m| matches!(m.status.as_str(), "zerei" | "abandonei")) {
+            m.quando = quando;
+            m.check()?;
+        }
+    }
+    all.jogos = new;
+    Ok(())
+}
+
 /// Merges an imported file into what is saved; the file wins where both have the game.
 /// What was saved before stays in estante.antes-da-importacao.json.
 pub fn import(dir: &Path, bytes: &[u8]) -> Result<usize, String> {
@@ -253,6 +267,21 @@ mod tests {
         for bad in ["2026-02-30", "2026-1-2", "31/12/2026", "", "2026-12-31T00"] {
             assert!(dated("zerei", bad).check().is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn many_dates_go_in_at_once_or_not_at_all() {
+        let mut all = shelf([(1, mark("zerei", Some(8))), (2, mark("abandonei", None)), (3, mark("quero", None))]);
+        let day = |d: &str| Some(d.to_string());
+        let before = all.clone();
+        assert!(set_dates(&mut all, BTreeMap::from([(1, day("2019-05-03")), (2, day("2019-13-03"))])).is_err());
+        assert_eq!(all, before);
+        // 3 is not finished, and 9 has no mark: a date alone makes none
+        set_dates(&mut all, BTreeMap::from([(1, day("2019-05-03")), (2, day("2021-02-01")), (3, day("2020-01-01")), (9, day("2020-01-01"))])).unwrap();
+        assert_eq!(all.jogos[&1], Mark { quando: day("2019-05-03"), ..mark("zerei", Some(8)) });
+        assert_eq!((all.jogos[&2].quando.clone(), all.jogos[&3].quando.clone(), all.jogos.len()), (day("2021-02-01"), None, 3));
+        set_dates(&mut all, BTreeMap::from([(1, None), (2, None)])).unwrap();
+        assert_eq!(all, before);
     }
 
     #[test]

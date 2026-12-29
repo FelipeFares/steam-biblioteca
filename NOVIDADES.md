@@ -2,6 +2,19 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 0.9.1
+
+### Melhorias
+
+- **Preencher as datas com as da Steam**, em Suas estatísticas: os jogos que já estavam como “Zerei” ou “Abandonei” ganham de uma vez a data da última vez que você jogou, e entram no Ano a ano. As datas que você já pôs ficam como estão, e dá para desfazer.
+
+### Correções
+
+- A data da Steam não fica mais em jogos marcados como jogados em outro lugar, como no PS5. A data que você digitou continua.
+- O campo da data é sempre dia/mês/ano, mesmo com o Windows em outro idioma.
+- Apagar a data pelo teclado agora funciona.
+- O menu do alto volta a caber numa linha quando há jogos novos.
+
 ## 0.9.0
 
 ### Melhorias

@@ -105,3 +105,31 @@ test('zerados e abandonados por ano', () => {
   assert.deepEqual(r.anos, [{ ano: 2027, zerei: 1, abandonei: 1 }, { ano: 2019, zerei: 1, abandonei: 0 }]);
   assert.equal(r.semData, 1);
 });
+
+test('datas que faltam e a Steam sabe', () => {
+  const played = o => game({ p: 5, u: day(2019, 5, 3), ...o });
+  const [none, dated, away, playing, unknown, dropped, future] = [played(), played(), played(), played(), game({ p: 5 }), played({ u: day(2021, 2, 1) }), played({ u: day(2030, 1, 1) })];
+  const m = new Map([
+    [none.i, { status: 'zerei', nota: 8 }], [dated.i, { status: 'zerei', quando: '2018-01-01' }], [away.i, { status: 'zerei', onde: 'PS5' }],
+    [playing.i, { status: 'jogando' }], [unknown.i, { status: 'zerei' }], [dropped.i, { status: 'abandonei', quando: null }], [future.i, { status: 'zerei' }],
+  ]);
+  assert.deepEqual(N.missingDates([none, dated, away, playing, unknown, dropped, future, played()], m, '2027-01-02'), [[none.i, '2019-05-03'], [dropped.i, '2021-02-01']]);
+});
+
+test('a data da Steam não fica em jogo de outro lugar', () => {
+  const g = game({ p: 5, u: day(2019, 5, 3) });
+  assert.equal(N.placeDate(g, { status: 'zerei', quando: '2019-05-03' }, 'PS5'), null);
+  assert.equal(N.placeDate(g, { status: 'zerei', quando: '2019-05-03' }, null), '2019-05-03');
+  // a que a pessoa pôs fica
+  assert.equal(N.placeDate(g, { status: 'zerei', quando: '2020-01-01' }, 'PS5'), '2020-01-01');
+  assert.equal(N.placeDate(game(), { status: 'zerei', quando: '2020-01-01' }, 'PS5'), '2020-01-01');
+  assert.equal(N.placeDate(g, { status: 'zerei' }, 'PS5'), null);
+});
+
+test('data digitada em dia/mês/ano', () => {
+  const p = v => N.typedDate(v, '2027-01-02');
+  for (const v of ['03/05/2019', '3/5/2019', '03052019', ' 03-05-2019 ']) assert.equal(p(v), '2019-05-03', v);
+  assert.equal(p('  '), '');
+  assert.equal(p('29/02/2020'), '2020-02-29');
+  for (const v of ['03/05', '03/05/20', '03/05/201', '31/02/2019', '29/02/2019', '05/13/2019', '03/01/2027', '01/01/1969', 'ontem', '3052019']) assert.equal(p(v), null, v);
+});
