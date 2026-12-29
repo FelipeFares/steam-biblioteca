@@ -1,6 +1,7 @@
 //! What the user says about each game: status, where it was played, a score and corrected times.
 //! Lives in estante.json, apart from the data that a refresh rebuilds.
 
+use crate::erro::why;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -94,8 +95,8 @@ pub fn write(path: &Path, shelf: &Shelf) -> Result<(), String> {
     let tmp = path.with_extension("tmp");
     let file = File { versao: VERSION, jogos: shelf.jogos.clone(), duracoes: shelf.duracoes.clone() };
     let body = serde_json::to_vec_pretty(&file).map_err(|e| e.to_string())?;
-    std::fs::write(&tmp, body).map_err(|e| format!("não consegui gravar {}: {e}", path.display()))?;
-    std::fs::rename(&tmp, path).map_err(|e| format!("não consegui gravar {}: {e}", path.display()))
+    std::fs::write(&tmp, body).map_err(|e| format!("não consegui gravar {}: {}", path.display(), why(&e)))?;
+    std::fs::rename(&tmp, path).map_err(|e| format!("não consegui gravar {}: {}", path.display(), why(&e)))
 }
 
 /// What was saved. A damaged file is an error, never an empty list: saving over it would lose everything.
@@ -104,7 +105,7 @@ pub fn load(dir: &Path) -> Result<Shelf, String> {
     let read = |p: &Path| match std::fs::read(p) {
         Ok(b) => Ok(Some(b)),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(e) => Err(format!("não consegui ler {}: {e}", p.display())),
+        Err(e) => Err(format!("não consegui ler {}: {}", p.display(), why(&e))),
     };
     if let Some(b) = read(&dir.join(FILE))? {
         return parse(&b).map_err(|e| format!("{FILE}: {e}"));
@@ -145,7 +146,7 @@ pub fn backup(dest: &Path, shelf: &Shelf, (y, m, d): (i32, u32, u32)) -> Result<
     let path = dest.join(format!("{PREFIX}{y:04}-{m:02}-{d:02}.json"));
     write(&path, shelf)?;
     let mut ours: Vec<PathBuf> = std::fs::read_dir(dest)
-        .map_err(|e| e.to_string())?
+        .map_err(|e| why(&e))?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(is_backup_name))
         .collect();

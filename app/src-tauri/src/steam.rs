@@ -2,6 +2,7 @@
 //! Steam Family), their tags, genres, Metacritic score and the user's playtime.
 //! No API key and no sign-in: everything comes from files the Steam client keeps on disk.
 
+use crate::erro::why;
 use regex::Regex;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -116,6 +117,15 @@ impl<'a> Reader<'a> {
 }
 
 const APPINFO: &str = "appcache/appinfo.vdf";
+/// Why a file of Steam could not be read, and what to do when it is not there.
+fn unread(p: &Path, e: &std::io::Error) -> String {
+    let name = p.file_name().unwrap_or_default().to_string_lossy();
+    if e.kind() == std::io::ErrorKind::NotFound {
+        return format!("a pasta da Steam está incompleta: falta {name}. Abra a Steam e espere a biblioteca aparecer, ou escolha outra pasta em Configurações.");
+    }
+    format!("não consegui ler {}: {}", p.display(), why(e))
+}
+
 const LICENSES: &str = "appcache/packageinfo.vdf";
 /// One folder for each app that the library has shown, with its pictures.
 const SHOWN: &str = "appcache/librarycache";
@@ -127,7 +137,7 @@ fn shards(steam: &Path) -> Result<Vec<PathBuf>, String> {
         return Ok(Vec::new());
     }
     let mut files: Vec<PathBuf> = std::fs::read_dir(&dir)
-        .map_err(|e| format!("não consegui ler {}: {e}", dir.display()))?
+        .map_err(|e| unread(&dir, &e))?
         .filter_map(|e| e.ok().map(|e| e.path()))
         .filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with("appinfo_") && n.ends_with(".vdf")))
         .collect();
@@ -154,7 +164,7 @@ pub fn read_appinfo(steam: &Path) -> Result<HashMap<u32, Kv>, String> {
 /// rest, ...; usually 80 bytes), a string table, then each
 /// app's data (a 20-byte hash followed by binary KeyValues whose keys index the string table).
 pub fn parse_appinfo_shard(path: &Path) -> Result<HashMap<u32, Kv>, String> {
-    let buf = std::fs::read(path).map_err(|e| format!("não consegui ler {}: {e}", path.display()))?;
+    let buf = std::fs::read(path).map_err(|e| unread(path, &e))?;
     let mut r = Reader { b: &buf, p: 0 };
     let magic = r.u32()?;
     if magic != 0x0756_442A {
@@ -197,7 +207,7 @@ pub fn parse_appinfo_shard(path: &Path) -> Result<HashMap<u32, Kv>, String> {
 
 /// appcache/appinfo.vdf (v28/v29): app id -> its "appinfo" section.
 pub fn parse_appinfo(path: &Path) -> Result<HashMap<u32, Kv>, String> {
-    let buf = std::fs::read(path).map_err(|e| format!("não consegui ler {}: {e}", path.display()))?;
+    let buf = std::fs::read(path).map_err(|e| unread(path, &e))?;
     let mut r = Reader { b: &buf, p: 0 };
     let magic = r.u32()?;
     let _universe = r.u32()?;
@@ -235,7 +245,7 @@ pub fn parse_appinfo(path: &Path) -> Result<HashMap<u32, Kv>, String> {
 
 /// appcache/packageinfo.vdf: every app id that one of the licenses grants.
 pub fn parse_package_apps(path: &Path) -> Result<HashSet<u32>, String> {
-    let buf = std::fs::read(path).map_err(|e| format!("não consegui ler {}: {e}", path.display()))?;
+    let buf = std::fs::read(path).map_err(|e| unread(path, &e))?;
     let mut r = Reader { b: &buf, p: 0 };
     let magic = r.u32()?;
     let _universe = r.u32()?;
@@ -494,7 +504,7 @@ fn licensed_apps(steam: &Path) -> Result<HashSet<u32>, String> {
 
 fn shown_apps(steam: &Path) -> Result<HashSet<u32>, String> {
     Ok(std::fs::read_dir(steam.join(SHOWN))
-        .map_err(|e| format!("não consegui ler a pasta librarycache: {e}"))?
+        .map_err(|e| unread(&steam.join(SHOWN), &e))?
         .filter_map(|e| e.ok()?.file_name().into_string().ok()?.parse().ok())
         .collect())
 }
@@ -676,6 +686,21 @@ mod tests {
         assert!(account_id(&dir, None).unwrap_err().contains("Configurações"));
         assert_eq!(steam_path(Some(&dir)), Ok(dir.clone()));
         assert!(steam_path(Some(&dir.join("userdata"))).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_incomplete_steam_folder_says_what_to_do() {
+        let dir = steam_with("incomplete", &[], &[("5", "")]);
+        let why = || read_library(&dir, Some("5"), &HashMap::new()).unwrap_err();
+        let check = |name: &str| {
+            let e = why();
+            assert!(e.contains(&format!("falta {name}")) && e.contains("Configurações") && !e.contains("os error"), "{e}");
+        };
+        check("appinfo.vdf");
+        std::fs::create_dir_all(dir.join("appcache/appinfo")).unwrap();
+        std::fs::write(dir.join("appcache/appinfo/appinfo_00.vdf"), shard(&[App(10, "Jogo", "game", 0)])).unwrap();
+        check("packageinfo.vdf");
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
