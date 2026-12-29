@@ -1,5 +1,6 @@
 mod arrivals;
 mod classify;
+mod config;
 mod hltb;
 mod marks;
 mod owned;
@@ -11,7 +12,7 @@ use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -26,6 +27,9 @@ struct MarksLock(Mutex<()>);
 
 /// Kept between searches, so each one doesn't look for the endpoint and token again.
 struct Searcher(tokio::sync::Mutex<Option<hltb::Client>>);
+
+/// Tells a running refresh that the Steam folder or the account is another one.
+struct Changed(tokio::sync::watch::Sender<()>);
 
 #[derive(Serialize, Clone)]
 struct Progress {
@@ -63,12 +67,21 @@ fn load_games(app: AppHandle) -> Result<Value, String> {
 }
 
 /// The library as it was last saved: just the number and the name of each game.
-fn saved(dir: &Path) -> Vec<owned::Owned> {
-    #[derive(Deserialize, Default)]
-    struct Saved {
-        games: Vec<owned::Owned>,
-    }
-    read_json::<Saved>(&dir.join("games.json")).games
+#[derive(Deserialize, Default)]
+struct Saved {
+    games: Vec<owned::Owned>,
+    /// the Steam folder it came from (none up to 0.6.4)
+    #[serde(default)]
+    pasta: Option<PathBuf>,
+}
+
+fn saved(dir: &Path) -> Saved {
+    read_json(&dir.join("games.json"))
+}
+
+/// Steam's folder: the one the user chose, or the one found on this PC.
+fn steam_dir(app: &AppHandle) -> Result<PathBuf, String> {
+    steam::steam_path(config::load(&data_dir(app)?).steam_dir.as_deref())
 }
 
 /// Steam's public list of tag names (cached).
@@ -111,97 +124,195 @@ fn to_search<'a>(games: &'a [steam::Game], times: &Times, before: &HashSet<u32>,
     games.iter().filter(|g| !searched(g) && !(alone && before.contains(&g.id))).collect()
 }
 
+/// How many searches go by between two moments of saving and showing what was found.
+const BATCH: usize = 25;
+
 async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
+    // before the choices are read: from here on, a change in them ends the search
+    let mut changed = app.state::<Changed>().0.subscribe();
     let dir = data_dir(app)?;
     say(app, "Lendo o cache da Steam", 0, 0);
+    let chosen = config::load(&dir);
+    let steam_dir = steam::steam_path(chosen.steam_dir.as_deref())?;
     let tags = tag_names(&dir).await?;
+    let s = steam_dir.clone();
     let (games, steam_ts) = tauri::async_runtime::spawn_blocking(move || {
-        let s = steam::steam_path()?;
         // taken first: what Steam writes in the meantime is not in this reading
         let ts = steam::licenses_time(&s);
-        steam::read_library(&s, &tags).map(|games| (games, ts))
+        steam::read_library(&s, chosen.account.as_deref(), &tags).map(|games| (games, ts))
     })
     .await
     .map_err(|e| e.to_string())??;
-    let before: HashSet<u32> = saved(&dir).iter().map(|g| g.i).collect();
-    let seen = arrivals::update(&dir, before.iter().copied(), games.iter().map(|g| g.id), now() as u64)?;
+    let last = saved(&dir);
+    let before: HashSet<u32> = last.games.iter().map(|g| g.i).collect();
+    // in another Steam folder, the games that were not in the last one did not arrive now
+    let when = if last.pasta.is_some_and(|p| p != steam_dir) { 0 } else { now() as u64 };
+    let seen = arrivals::update(&dir, before.iter().copied(), games.iter().map(|g| g.id), when)?;
 
     let out = dir.join("games.json");
-    let build = |cache: &Times| {
+    let build = |cache: &Times, pending: &HashSet<u32>| {
         let rows: Vec<_> = games
             .iter()
             .map(|g| {
                 let time = cache.get(&g.id.to_string()).and_then(|e| e.as_ref());
-                classify::row(g, time, seen.get(&g.id).copied())
+                classify::row(g, time, seen.get(&g.id).copied()).pending(pending.contains(&g.id))
             })
             .collect();
-        json!({ "styles": classify::styles_json(), "updated_ts": now(), "steam_ts": steam_ts, "games": rows })
+        json!({ "styles": classify::styles_json(), "updated_ts": now(), "steam_ts": steam_ts, "pasta": steam_dir, "games": rows })
     };
 
     let cache_path = dir.join("hltb.json");
     let mut cache: Times = read_json(&cache_path);
     cache.retain(|_, v| !v.as_ref().is_some_and(|e| e.error == Some(true)));
     let todo = to_search(&games, &cache, &before, alone);
+    let mut left = 0;
     if !todo.is_empty() {
-        // The search can take long, so the new games show up before it, still without a time. Not on
-        // the very first run: without any time there would be little to see.
-        if out.exists() {
-            write_json(&out, &build(&cache))?;
-            let _ = app.emit("biblioteca", ());
-        }
-        let mut client = hltb::Client::new()?;
+        // The search can take long, so the games show up before it, still without a time, and the
+        // times come in little by little. `partial` tells the page that this is not the end.
+        let mut pending: HashSet<u32> = todo.iter().map(|g| g.id).collect();
+        let show = |cache: &Times, pending: &HashSet<u32>, partial: bool| {
+            write_json(&out, &build(cache, pending))?;
+            let _ = app.emit("biblioteca", partial);
+            Ok::<_, String>(())
+        };
+        show(&cache, &pending, false)?;
         let total = todo.len();
-        for (n, g) in todo.iter().enumerate() {
+        let at = AtomicUsize::new(0);
+        let mut site = Patient {
+            client: hltb::Client::new()?,
+            tell: |why: String| say(app, &why, at.load(Ordering::SeqCst), total),
+            gap: || Duration::from_millis(if config::load(&dir).slow { SLOW_GAP } else { GAP }),
+            slowed: Duration::ZERO,
+            failures: 0,
+        };
+        let start = |n: usize| {
+            at.store(n, Ordering::SeqCst);
             say(app, "Buscando duração dos jogos", n, total);
-            let mut site = Patient { client: &mut client, tell: |why: String| say(app, &why, n, total) };
-            match first_match(&mut site, &hltb::library_queries(&g.name), |rs| hltb::pick(rs, &g.name, g.year)).await {
-                // not found: an empty entry, so it is not searched again
-                Ok(e) => {
-                    cache.insert(g.id.to_string(), Some(e.unwrap_or_default()));
-                }
-                // a game that kept failing stays as it was in the cache, so the next refresh tries it again
-                Err(why) => say(app, &format!("{why}; pulando {}", g.name), n, total),
+        };
+        let done = |n: usize, id: u32, e: Option<hltb::Entry>| {
+            if let Some(e) = e {
+                cache.insert(id.to_string(), Some(e));
             }
-            if (n + 1) % 25 == 0 {
+            pending.remove(&id);
+            if (n + 1) % BATCH == 0 && n + 1 < total {
                 write_json(&cache_path, &cache)?;
+                show(&cache, &pending, true)?;
             }
-            tokio::time::sleep(Duration::from_millis(700)).await;
-        }
+            Ok(())
+        };
+        // a change in the choices makes the page ask for another refresh, which goes on from here
+        let whole = tokio::select! {
+            r = search_all(&mut site, &todo, start, done) => { r?; true }
+            _ = changed.changed() => false,
+        };
         write_json(&cache_path, &cache)?;
+        if whole {
+            left = todo.iter().filter(|g| !matches!(cache.get(&g.id.to_string()), Some(Some(_)))).count();
+        }
     }
 
     say(app, "Gerando os dados", 0, 0);
-    let data = build(&cache);
+    let mut data = build(&cache, &HashSet::new());
     write_json(&out, &data)?;
+    data["faltam"] = json!(left);
     Ok(data)
 }
+
+/// Searches the time of each game. One that fails stays out, so the next refresh tries it again;
+/// after a few in a row the site is not answering, and insisting would only bother it.
+async fn search_all(
+    site: &mut impl Site,
+    todo: &[&steam::Game],
+    start: impl Fn(usize),
+    mut done: impl FnMut(usize, u32, Option<hltb::Entry>) -> Result<(), String>,
+) -> Result<(), String> {
+    let mut failed = 0;
+    for (n, g) in todo.iter().enumerate() {
+        start(n);
+        let found = first_match(site, &hltb::library_queries(&g.name), |rs| hltb::pick(rs, &g.name, g.year)).await;
+        failed = if found.is_ok() { 0 } else { failed + 1 };
+        // not found: an empty entry, so it is not searched again
+        done(n, g.id, found.ok().map(|e| e.unwrap_or_default()))?;
+        if failed == MAX_FAILED {
+            break;
+        }
+        tokio::time::sleep(site.gap()).await;
+    }
+    Ok(())
+}
+
+/// Milliseconds between two searches, and between them when the user asks to go slowly.
+const GAP: u64 = 700;
+const SLOW_GAP: u64 = 3000;
+/// The longest gap that refusals lead to.
+const MAX_GAP: Duration = Duration::from_secs(6);
+/// Games in a row that fail before the search ends.
+const MAX_FAILED: usize = 3;
+/// Seconds to wait after each refusal.
+const WAITS: [u64; 4] = [15, 30, 60, 120];
 
 /// Where a name is searched for: HowLongToBeat, or a made-up site in the tests.
 trait Site {
     fn ask(&mut self, query: &str) -> impl Future<Output = Result<Vec<Value>, String>> + Send;
+
+    /// How long to wait between two searches.
+    fn gap(&self) -> Duration {
+        Duration::from_millis(GAP)
+    }
 }
 
-/// The search of a refresh, which can wait as long as the site asks. `tell` says why it is waiting.
-struct Patient<'a, F> {
-    client: &'a mut hltb::Client,
+/// One search, without trying again.
+trait Source {
+    fn search(&mut self, name: &str) -> impl Future<Output = Result<Vec<Value>, hltb::SearchError>> + Send;
+}
+
+impl Source for hltb::Client {
+    async fn search(&mut self, name: &str) -> Result<Vec<Value>, hltb::SearchError> {
+        hltb::Client::search(self, name).await
+    }
+}
+
+/// The search of a refresh, which waits when the site refuses and goes slower from then on.
+/// `tell` says why it is waiting.
+struct Patient<C, F, G> {
+    client: C,
     tell: F,
+    gap: G,
+    slowed: Duration,
+    /// games in a row that failed: after the first, the others are not waited for
+    failures: usize,
 }
 
-impl<F: Fn(String) + Send + Sync> Site for Patient<'_, F> {
+impl<C: Source + Send, F: Fn(String) + Send + Sync, G: Fn() -> Duration + Send + Sync> Site for Patient<C, F, G> {
+    fn gap(&self) -> Duration {
+        (self.gap)().max(self.slowed)
+    }
+
     async fn ask(&mut self, query: &str) -> Result<Vec<Value>, String> {
-        let mut wait = 15;
-        for _ in 0..5 {
-            match self.client.search(query).await {
-                Ok(rs) => return Ok(rs),
-                Err(hltb::SearchError::Fatal(e)) => return Err(format!("Resposta estranha do HowLongToBeat ({e})")),
-                Err(hltb::SearchError::Retry(e)) => {
-                    (self.tell)(format!("O HowLongToBeat pediu uma pausa ({e}); tentando de novo"));
-                    tokio::time::sleep(Duration::from_secs(wait)).await;
-                    wait *= 2;
+        let mut waits = WAITS.iter().take(if self.failures == 0 { WAITS.len() } else { 0 });
+        let mut renewed = false;
+        let why = loop {
+            let e = match self.client.search(query).await {
+                Ok(rs) => {
+                    self.failures = 0;
+                    return Ok(rs);
                 }
-            }
-        }
-        Err("O HowLongToBeat não respondeu".into())
+                Err(hltb::SearchError::Fatal(e)) => break format!("Resposta estranha do HowLongToBeat ({e})"),
+                // the next search asks for a new token, and that may be all it takes
+                Err(hltb::SearchError::Stale(_)) if !renewed => {
+                    renewed = true;
+                    tokio::time::sleep(Duration::from_secs(2)).await;
+                    continue;
+                }
+                Err(hltb::SearchError::Stale(e) | hltb::SearchError::Retry(e)) => e,
+            };
+            self.slowed = (self.gap() * 2).min(MAX_GAP);
+            let Some(wait) = waits.next() else { break "O HowLongToBeat não respondeu".into() };
+            (self.tell)(format!("O HowLongToBeat pediu uma pausa ({e}); tentando de novo"));
+            tokio::time::sleep(Duration::from_secs(*wait)).await;
+        };
+        self.failures += 1;
+        Err(why)
     }
 }
 
@@ -216,7 +327,7 @@ impl Site for Quick<'_> {
             tokio::time::sleep(Duration::from_secs(wait)).await;
             match self.0.search(query).await {
                 Ok(rs) => return Ok(rs),
-                Err(hltb::SearchError::Retry(e) | hltb::SearchError::Fatal(e)) => last = e,
+                Err(hltb::SearchError::Retry(e) | hltb::SearchError::Stale(e) | hltb::SearchError::Fatal(e)) => last = e,
             }
         }
         Err(format!("o HowLongToBeat não respondeu ({last}); tente de novo daqui a pouco"))
@@ -225,21 +336,22 @@ impl Site for Quick<'_> {
 
 /// Changes whenever Steam writes something that a refresh would read.
 #[tauri::command]
-async fn steam_stamp() -> Result<String, String> {
-    Ok(steam::stamp(&steam::steam_path()?))
+async fn steam_stamp(app: AppHandle) -> Result<String, String> {
+    Ok(steam::stamp(&steam_dir(&app)?))
 }
 
 /// "Já tenho?": one answer for each pasted game, in the same order.
 #[tauri::command]
 async fn check_owned(app: AppHandle, itens: Vec<owned::Asked>) -> Result<Vec<owned::Answer>, String> {
-    let library = saved(&data_dir(&app)?);
+    let library = saved(&data_dir(&app)?).games;
     if library.is_empty() {
         return Err("a sua biblioteca ainda está sendo lida pela primeira vez".into());
     }
+    let steam = steam_dir(&app);
     let work = move || {
         let ids = owned::missing(&itens, &library);
         // Steam's files take a second to read: only when some game is not in the library
-        let outside = if ids.is_empty() { HashMap::new() } else { steam::outside(&steam::steam_path()?, &ids)? };
+        let outside = if ids.is_empty() { HashMap::new() } else { steam::outside(&steam?, &ids)? };
         Ok(owned::check(&itens, &library, &outside))
     };
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
@@ -247,8 +359,8 @@ async fn check_owned(app: AppHandle, itens: Vec<owned::Asked>) -> Result<Vec<own
 
 /// The picture of a game that Steam keeps on this PC; empty when there is none.
 #[tauri::command]
-async fn cover(id: u32) -> Result<tauri::ipc::Response, String> {
-    let file = steam::cover(&steam::steam_path()?, id);
+async fn cover(app: AppHandle, id: u32) -> Result<tauri::ipc::Response, String> {
+    let file = steam::cover(&steam_dir(&app)?, id);
     Ok(tauri::ipc::Response::new(file.and_then(|p| std::fs::read(p).ok()).unwrap_or_default()))
 }
 
@@ -256,11 +368,6 @@ async fn cover(id: u32) -> Result<tauri::ipc::Response, String> {
 #[tauri::command]
 fn play(id: u32) -> Result<(), String> {
     open::that_detached(format!("steam://rungameid/{id}")).map_err(|e| format!("não consegui abrir a Steam: {e}"))
-}
-
-#[derive(Serialize, Deserialize, Default)]
-struct Config {
-    backup_dir: Option<PathBuf>,
 }
 
 /// Today on the clock of this PC, for the name of the copy.
@@ -276,7 +383,7 @@ fn now() -> i64 {
 
 /// Copies the marks to the user's backup folder, if there is one.
 fn run_backup(dir: &PathBuf, shelf: &Shelf) -> Result<(), String> {
-    match read_json::<Config>(&dir.join("config.json")).backup_dir {
+    match config::load(dir).backup_dir {
         Some(dest) => marks::backup(&dest, shelf, today()).map(|_| ()),
         None => Ok(()),
     }
@@ -352,7 +459,7 @@ async fn first_match<T>(
 ) -> Result<Option<T>, String> {
     for (n, query) in queries.iter().enumerate() {
         if n > 0 {
-            tokio::time::sleep(Duration::from_millis(700)).await;
+            tokio::time::sleep(site.gap()).await;
         }
         let found = read(&site.ask(query).await?);
         if found.is_some() {
@@ -379,9 +486,92 @@ async fn search<T>(
     first_match(&mut Quick(client), &hltb::queries(name), read).await
 }
 
+/// What the "Configurações" window shows: the choices and what the app found by itself.
+#[derive(Serialize, Debug, PartialEq)]
+struct Settings {
+    pasta: Option<PathBuf>,
+    pasta_escolhida: bool,
+    /// why Steam's folder doesn't work
+    erro: Option<String>,
+    contas: Vec<steam::Account>,
+    conta: Option<String>,
+    automatica: Option<String>,
+    devagar: bool,
+    copia: Option<PathBuf>,
+    /// what the user has to choose before the library can be read: "pasta" or "conta"
+    falta: Option<&'static str>,
+}
+
+fn settings_of(c: config::Config) -> Settings {
+    let found = steam::steam_path(c.steam_dir.as_deref());
+    let steam = found.as_ref().ok().filter(|p| steam::is_steam(p));
+    let contas = steam.map(|p| steam::accounts(p)).unwrap_or_default();
+    let automatica = steam.and_then(|p| steam::automatic_account(p));
+    let conta = c.account.filter(|id| contas.iter().any(|a| a.id == *id));
+    let falta = match (steam, conta.as_ref().or(automatica.as_ref())) {
+        (None, _) => Some("pasta"),
+        (_, None) => Some("conta"),
+        _ => None,
+    };
+    let erro = match (&found, steam) {
+        (Err(e), _) => Some(e.clone()),
+        (Ok(p), None) => Some(format!("Não encontrei a Steam em {}.", p.display())),
+        _ => None,
+    };
+    Settings {
+        pasta_escolhida: c.steam_dir.is_some(),
+        pasta: found.ok().or(c.steam_dir),
+        erro,
+        contas,
+        conta,
+        automatica,
+        devagar: c.slow,
+        copia: c.backup_dir,
+        falta,
+    }
+}
+
 #[tauri::command]
-fn backup_dir(app: AppHandle) -> Result<Option<PathBuf>, String> {
-    Ok(read_json::<Config>(&data_dir(&app)?.join("config.json")).backup_dir)
+async fn settings(app: AppHandle) -> Result<Settings, String> {
+    let c = config::load(&data_dir(&app)?);
+    tauri::async_runtime::spawn_blocking(|| settings_of(c)).await.map_err(|e| e.to_string())
+}
+
+/// Asks for Steam's folder. False when the user cancels.
+#[tauri::command]
+async fn choose_steam_dir(app: AppHandle, changed: State<'_, Changed>) -> Result<bool, String> {
+    let Some(picked) = file_dialog(&app).set_title("Pasta onde a Steam está instalada").blocking_pick_folder() else {
+        return Ok(false);
+    };
+    let p = picked.into_path().map_err(|e| e.to_string())?;
+    if !steam::is_steam(&p) {
+        return Err(format!("{} não parece ser a pasta da Steam. Escolha a que tem a pasta “appcache” dentro.", p.display()));
+    }
+    config::change(&data_dir(&app)?, |c| c.steam_dir = Some(p))?;
+    changed.0.send_replace(());
+    Ok(true)
+}
+
+/// Goes back to the folder that the app finds by itself.
+#[tauri::command]
+fn auto_steam_dir(app: AppHandle, changed: State<'_, Changed>) -> Result<(), String> {
+    config::change(&data_dir(&app)?, |c| c.steam_dir = None)?;
+    changed.0.send_replace(());
+    Ok(())
+}
+
+/// Picks the account whose hours are read. None: the last that signed in.
+#[tauri::command]
+fn set_account(app: AppHandle, changed: State<'_, Changed>, id: Option<String>) -> Result<(), String> {
+    config::change(&data_dir(&app)?, |c| c.account = id)?;
+    changed.0.send_replace(());
+    Ok(())
+}
+
+/// A running search reads this before each game, so it doesn't need to start again.
+#[tauri::command]
+fn set_slow(app: AppHandle, slow: bool) -> Result<(), String> {
+    config::change(&data_dir(&app)?, |c| c.slow = slow)
 }
 
 /// A file dialog attached to the main window, so it never opens behind it.
@@ -403,13 +593,13 @@ async fn choose_backup_dir(app: AppHandle, lock: State<'_, MarksLock>) -> Result
     let _held = lock.0.lock().map_err(|e| e.to_string())?;
     let dir = data_dir(&app)?;
     marks::backup(&dest, &marks::load(&dir)?, today())?;
-    write_json(&dir.join("config.json"), &Config { backup_dir: Some(dest.clone()) })?;
+    config::change(&dir, |c| c.backup_dir = Some(dest.clone()))?;
     Ok(Some(dest))
 }
 
 #[tauri::command]
 fn stop_backup(app: AppHandle) -> Result<(), String> {
-    write_json(&data_dir(&app)?.join("config.json"), &Config::default())
+    config::change(&data_dir(&app)?, |c| c.backup_dir = None)
 }
 
 /// Saves the marks to a file the user picks. None when the user cancels.
@@ -478,6 +668,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Busy(AtomicBool::new(false)))
         .manage(MarksLock(Mutex::new(())))
+        .manage(Changed(tokio::sync::watch::channel(()).0))
         .manage(Searcher(tokio::sync::Mutex::new(None)))
         .invoke_handler(tauri::generate_handler![
             load_games,
@@ -492,7 +683,11 @@ pub fn run() {
             steam_stamp,
             check_owned,
             cover,
-            backup_dir,
+            settings,
+            choose_steam_dir,
+            auto_steam_dir,
+            set_account,
+            set_slow,
             choose_backup_dir,
             stop_backup,
             export_marks,
@@ -554,6 +749,92 @@ mod tests {
         new.insert("10".into(), Some(hltb::Entry::default()));
         let read: Times = serde_json::from_str(&serde_json::to_string(&new).unwrap()).unwrap();
         assert!(ids(&read, false).is_empty());
+    }
+
+    /// A site that gives these answers in turn, and then works.
+    struct Moody {
+        answers: std::collections::VecDeque<hltb::SearchError>,
+        always: bool,
+        asked: usize,
+    }
+
+    impl Source for Moody {
+        async fn search(&mut self, _: &str) -> Result<Vec<Value>, hltb::SearchError> {
+            self.asked += 1;
+            if self.always {
+                return Err(hltb::SearchError::Retry("HTTP 503".into()));
+            }
+            self.answers.pop_front().map_or(Ok(vec![]), Err)
+        }
+    }
+
+    /// Searches this many games: how many asks, how long, which were settled, and the gap at the end.
+    fn searched(games: u32, answers: Vec<hltb::SearchError>, always: bool) -> (usize, u64, Vec<bool>, Duration) {
+        let games: Vec<_> = (0..games)
+            .map(|id| steam::Game { id, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 })
+            .collect();
+        let todo: Vec<_> = games.iter().collect();
+        let rt = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build().unwrap();
+        rt.block_on(async {
+            let client = Moody { answers: answers.into(), always, asked: 0 };
+            let gap = || Duration::from_millis(GAP);
+            let mut site = Patient { client, tell: |_| (), gap, slowed: Duration::ZERO, failures: 0 };
+            let (mut settled, start) = (vec![], tokio::time::Instant::now());
+            let done = |_, _, e: Option<hltb::Entry>| {
+                settled.push(e.is_some());
+                Ok(())
+            };
+            search_all(&mut site, &todo, |_| (), done).await.unwrap();
+            (site.client.asked, start.elapsed().as_secs(), settled, site.gap())
+        })
+    }
+
+    #[test]
+    fn a_site_that_is_down_ends_the_search() {
+        let (asked, secs, settled, _) = searched(500, vec![], true);
+        assert_eq!((asked, settled), (WAITS.len() + 1 + 2, vec![false; 3]));
+        assert!(secs < 5 * 60, "{secs}");
+    }
+
+    #[test]
+    fn one_game_that_fails_does_not_stop_the_others() {
+        let broken = (0..5).map(|_| hltb::SearchError::Retry("HTTP 500".into())).collect();
+        assert_eq!(searched(4, broken, false).2, [false, true, true, true]);
+    }
+
+    #[test]
+    fn each_refusal_makes_the_search_slower() {
+        let refusals = |n| (0..n).map(|_| hltb::SearchError::Retry("HTTP 403".into())).collect();
+        assert_eq!(searched(3, vec![], false).3, Duration::from_millis(700));
+        assert_eq!(searched(3, refusals(1), false).3, Duration::from_millis(1400));
+        assert_eq!(searched(3, refusals(4), false).3, MAX_GAP);
+    }
+
+    #[test]
+    fn an_expired_token_is_just_renewed() {
+        let stale = || hltb::SearchError::Stale("HTTP 403".into());
+        let (asked, secs, settled, gap) = searched(1, vec![stale()], false);
+        assert_eq!((asked, settled, gap), (2, vec![true], Duration::from_millis(700)));
+        assert!(secs < 5, "{secs}");
+        // refused again with the new one: it is a refusal like any other
+        assert!(searched(1, vec![stale(), stale()], false).1 >= WAITS[0]);
+    }
+
+    #[test]
+    fn says_what_is_missing_to_read_the_library() {
+        let dir = std::env::temp_dir().join(format!("estante-falta-{}", std::process::id()));
+        let of = |account: Option<&str>| settings_of(config::Config { steam_dir: Some(dir.clone()), account: account.map(Into::into), ..Default::default() });
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((of(None).falta, of(None).pasta), (Some("pasta"), Some(dir.clone())));
+        assert!(of(None).erro.is_some());
+        std::fs::create_dir_all(dir.join("appcache")).unwrap();
+        for id in ["5", "6"] {
+            std::fs::create_dir_all(dir.join("userdata").join(id)).unwrap();
+        }
+        assert_eq!((of(None).falta, of(None).contas.len(), of(None).erro), (Some("conta"), 2, None));
+        assert_eq!((of(Some("6")).falta, of(Some("6")).conta), (None, Some("6".into())));
+        assert_eq!((of(Some("9")).falta, of(Some("9")).conta), (Some("conta"), None)); // not in this folder
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// Finds "b", fails for "broken" and has nothing else.

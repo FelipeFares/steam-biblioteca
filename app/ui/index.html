@@ -41,6 +41,17 @@ dialog::backdrop{background:#060b10cc}
 #rev h3{font-size:30px;margin:6px 0}
 #revq{font-size:18px;margin:10px 0 14px}
 .link{font:500 13px Barlow;background:none;border:0;color:var(--blue);padding:6px 2px;min-height:32px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+#cfg{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 32px)}
+#cfg h3{font-size:30px}
+#cfg fieldset{border:0;border-top:1px solid var(--line);margin:16px 0 0;padding:14px 0 0;min-width:0}
+#cfg legend{float:left;width:100%;font:600 18px Barlow;padding:0;margin-bottom:4px}
+#cfg legend+*{clear:both}
+#cfg fieldset p{margin:4px 0 0;overflow-wrap:anywhere}
+#cfg .tools{margin-top:10px}
+.opt{flex-direction:row;align-items:center;gap:10px;min-height:40px;font-size:16px;color:var(--ink);cursor:pointer;overflow-wrap:anywhere}
+.opt input{min-height:0;width:18px;height:18px;margin:0;flex:none}
+#cfg #datamsg:not(:empty){position:sticky;bottom:-20px;margin:12px 0 0;padding:10px 0;background:var(--panel);color:var(--ink);border-top:1px solid var(--line)}
+#cfgneed{background:#ffd16622;border:1px solid var(--gold);border-radius:8px;padding:10px 14px;margin:12px 0 0}
 #fix{width:min(640px,calc(100vw - 32px))}
 #fix h3{font-size:28px;margin:0 0 6px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:12px}
@@ -176,7 +187,7 @@ footer p{max-width:80ch}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#dados">Seus dados</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
+<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
 
 <section class="band" id="novos" style="background:#0b141c" aria-labelledby="novost" hidden><div class="wrap">
   <div class="bar2" style="margin:0"><h2 id="novost">Novos na estante</h2><button class="btn" id="novosoff" type="button">Dispensar</button></div>
@@ -248,6 +259,30 @@ footer p{max-width:80ch}
   <p class="note" id="temnote" hidden></p>
 </dialog>
 
+<dialog id="cfg" aria-labelledby="cfgt">
+  <div class="bar2" style="margin:0"><h3 id="cfgt">Configurações</h3><button class="btn" id="cfgend" type="button">Fechar</button></div>
+  <p id="cfgneed" role="alert" hidden></p>
+  <fieldset id="cfgacc"><legend>Conta da Steam</legend>
+    <div id="cfgcontas"></div>
+    <p class="note">Define de quem são as horas jogadas. Os jogos vêm do que a Steam guarda neste PC, e seus status e notas valem para todas as contas.</p>
+  </fieldset>
+  <fieldset><legend>Pasta da Steam</legend>
+    <p id="cfgdir"></p>
+    <div class="tools"><button class="btn" id="cfgpick" type="button">Escolher pasta</button><button class="btn" id="cfgauto" type="button">Voltar ao automático</button></div>
+  </fieldset>
+  <fieldset id="cfgvel"><legend>Busca de durações no HowLongToBeat</legend>
+    <label class="opt"><input type="radio" name="vel" value="">Normal</label>
+    <label class="opt"><input type="radio" name="vel" value="1">Devagar</label>
+    <p class="note">Quando o site pede uma pausa, o app espera e já segue mais devagar. Escolha “Devagar” se isso acontecer muito.</p>
+  </fieldset>
+  <fieldset><legend>Cópia de segurança</legend>
+    <p id="bkp"></p>
+    <p class="note">Seus status, notas e correções ficam só neste computador. Com uma pasta, como a do OneDrive, o app guarda uma cópia a cada mudança e mantém as dos últimos dez dias em que você mudou algo.</p>
+    <div class="tools"><button class="btn" id="bkset" type="button">Escolher pasta da cópia</button><button class="btn" id="bkoff" type="button" hidden>Parar de copiar</button><button class="btn" id="exp" type="button">Exportar</button><button class="btn" id="imp" type="button">Importar</button></div>
+  </fieldset>
+  <p class="appmsg" id="datamsg" role="status"></p>
+</dialog>
+
 <section class="band" id="proximos"><div class="wrap">
   <h2>Mais sugestões</h2>
   <p class="lead" id="picklead">Jogos que você ainda não jogou, começando pelos marcados como “Quero jogar”. Respeita o estilo escolhido no mapa ou em Estilos; “Não me interessa” tira o jogo daqui.</p>
@@ -269,14 +304,6 @@ footer p{max-width:80ch}
   <div class="bar2"><span id="count"></span><button class="btn" id="reset" type="button">Limpar filtros</button></div>
   <table class="games"><thead><tr><th>Jogo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th><th class="seu">Seu status</th><th><span class="sr">Ações</span></th></tr></thead><tbody id="rows"></tbody></table>
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
-</div></section>
-
-<section class="band" id="dados"><div class="wrap">
-  <h2>Seus dados</h2>
-  <p class="lead">Seus status, notas e correções ficam só neste computador. Escolha uma pasta, como a do OneDrive, para o app guardar uma cópia a cada mudança. Ele mantém as dos últimos dez dias em que você mudou algo.</p>
-  <p id="bkp"></p>
-  <div class="tools"><button class="btn" id="bkset" type="button">Escolher pasta da cópia</button><button class="btn" id="bkoff" type="button" hidden>Parar de copiar</button><button class="btn" id="exp" type="button">Exportar</button><button class="btn" id="imp" type="button">Importar</button></div>
-  <p class="appmsg" id="datamsg" role="status"></p>
 </div></section>
 
 <footer class="band"><div class="wrap">
@@ -333,10 +360,11 @@ function kpis(){
   const gems=both.filter(g=>g.mc>=85&&g.h<=12);
   const unpl=G.filter(g=>!pl(g)).length;
   const tot=G.reduce((a,g)=>a+(g.h&&open(g)?g.h:0),0);
-  $('#headline').textContent=`${gems.length} jogos excelentes da sua biblioteca terminam em menos de 12 horas`;
+  const left=E.searching?G.filter(g=>g.b).length:0; // ainda sem procurar no HowLongToBeat
+  $('#headline').textContent=left&&!gems.length?'Buscando a duração dos seus jogos…':`${gems.length} jogos excelentes da sua biblioteca terminam em menos de 12 horas`;
   const K=[[G.length.toLocaleString('pt-BR'),'jogos na biblioteca'],[G.filter(g=>g.mc).length.toLocaleString('pt-BR'),'com nota no Metacritic'],[G.filter(g=>g.h).length.toLocaleString('pt-BR'),'com duração conhecida'],[unpl.toLocaleString('pt-BR'),'nunca jogados'],[Math.round(tot).toLocaleString('pt-BR')+' h','de campanha ainda por jogar',1]];
   $('#kpis').innerHTML=K.map(k=>`<div class="kpi${k[2]?' hot':''}"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
-  $('#mapnote').textContent=`${both.length.toLocaleString('pt-BR')} jogos têm nota e duração ao mesmo tempo e aparecem no gráfico. Pontos com anel branco você já jogou.`;
+  $('#mapnote').textContent=`${both.length.toLocaleString('pt-BR')} jogos têm nota e duração ao mesmo tempo e aparecem no gráfico. Pontos com anel branco você já jogou.`+(left?` Falta buscar a duração de ${left.toLocaleString('pt-BR')}: é um jogo por vez, e numa biblioteca grande pode levar mais de uma hora. Pode usar o app enquanto isso.`:'');
 }
 
 function legend(){
@@ -396,9 +424,11 @@ function styles(){
 }
 
 const MODES=[['curtos','Curtos e excelentes (até 12 h)'],['medios','Uma boa campanha (12 a 40 h)'],['longos','Épicos para mergulhar (40 h+)'],['esquecidos','Bem avaliados na Steam, sem Metacritic']];
+const WAIT='As durações ainda estão chegando. Os jogos aparecem aqui aos poucos.';
 let onPicks=[]; // as sugestões na tela
 // same: a biblioteca mudou sozinha, então ficam as mesmas sugestões
 function picks(same){
+  same=same&&onPicks.length>0;
   $('#pickmode').innerHTML=MODES.map(m=>`<button class="chip" data-m="${m[0]}" aria-pressed="${st.pick===m[0]}">${m[1]}</button>`).join('');
   let L=G.filter(g=>(kept.has(g.i)||open(g))&&inStyle(g));
   if(same)L=onPicks.map(id=>G.find(g=>g.i===id)).filter(Boolean);
@@ -409,7 +439,7 @@ function picks(same){
   const want=g=>stOf(g)==='quero'?0:1;
   if(!same)L=L.sort((a,b)=>want(a)-want(b)).slice(0,12);
   onPicks=L.map(g=>g.i);
-  $('#picks').innerHTML=L.length?L.map(g=>card(g)).join(''):'<p class="dim">Nenhum jogo não jogado deste estilo combina com essa opção.</p>';
+  $('#picks').innerHTML=L.length?L.map(g=>card(g)).join(''):`<p class="dim">${E.searching&&G.some(g=>g.b)?WAIT:'Nenhum jogo não jogado deste estilo combina com essa opção.'}</p>`;
 }
 const kindYear=g=>`<div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>`;
 function card(g,why){
@@ -463,7 +493,7 @@ function row(g){
   const score=g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—';
   const time=g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):'<span class="dim">nunca</span>';
   return `<tr><td class="jogo"><div>${coverBox(g.i,g.n,g.s)}<div>${storeLink(g.i,g.n)}${kindYear(g)}<div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div></div></div></td>
-    <td class="n" data-l="Metacritic">${score}</td><td class="n" data-l="Campanha">${g.h?fmtH(g.h):g.mp?'<span class="dim">online</span>':'—'}</td><td class="n" data-l="Completo">${g.hf?fmtH(g.hf):'—'}</td><td class="n onde" data-l="Você jogou">${time}</td>
+    <td class="n" data-l="Metacritic">${score}</td><td class="n" data-l="Campanha">${g.h?fmtH(g.h):E.searching&&g.b?'<span class="dim">buscando…</span>':g.mp?'<span class="dim">online</span>':'—'}</td><td class="n" data-l="Completo">${g.hf?fmtH(g.hf):'—'}</td><td class="n onde" data-l="Você jogou">${time}</td>
     <td class="seu"><div>${statusBox(g)}</div></td><td class="acao"><div>${playBtn(g)}${fixBtn(g)}</div></td></tr>`;
 }
 function list(){
@@ -709,7 +739,7 @@ function hojeDraw(){
   $('#hojet').innerHTML=TIMES.map(t=>`<button class="chip" type="button" data-t="${t[0]??''}" aria-pressed="${st.hojeMax===t[0]}">${t[1]}</button>`).join('');
   $('#hojes').value=st.hojeStyle;$('#hojen').checked=st.hojeNoScore;
   $('#hojep').innerHTML=today.picks.map(x=>card(x.g,why(x))).join('');
-  $('#hojemsg').textContent=today.picks.length?'':seen.size?'Você já viu todas as opções. Clique para recomeçar.':'Nenhum jogo combina com essas escolhas. Tente mais tempo ou outro estilo.';
+  $('#hojemsg').textContent=today.picks.length?'':seen.size?'Você já viu todas as opções. Clique para recomeçar.':E.searching&&G.some(g=>g.b)?WAIT:'Nenhum jogo combina com essas escolhas. Tente mais tempo ou outro estilo.';
   $('#hojeo').textContent=!today.picks.length&&seen.size?'Recomeçar':'Outros três';
   $('#hojeo').disabled=!today.picks.length&&!seen.size;
   const n=Escolha.toReview(G,M).length;
@@ -783,8 +813,10 @@ function load(d,calm){
   const cnt={};for(const g of G)for(const t of g.m.concat(g.w))cnt[t]=(cnt[t]||0)+1;
   $('#fm').innerHTML='<option value="">Qualquer</option>'+Object.keys(cnt).filter(t=>cnt[t]>=5).sort((a,b)=>a.localeCompare(b,'pt')).map(t=>`<option>${esc(t)}</option>`).join('');
   $('#hojes').innerHTML=$('#fs').innerHTML.replace('Todos','Qualquer');
+  if(!calm)today.picks=[];
   if(calm)today.picks=today.picks.map(x=>({...x,g:G.find(g=>g.i===x.g.i)})).filter(x=>x.g);
-  else{seen.clear();hojePick()}
+  else seen.clear();
+  if(!today.picks.length&&!seen.size)hojePick();
   sameFocus(()=>{sync();kpis();styles();render(calm)});
 }
 E.load=load;E.render=render;
@@ -796,7 +828,7 @@ E.load=load;E.render=render;
 const T=window.__TAURI__,E=window.estante,$=q=>document.querySelector(q),bar=$('#appbar');
 const invoke=T.core.invoke;
 const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;if(tag==='button')x.type='button';bar.appendChild(x);return x};
-const up=el('button','appbtn alt','Atualizar biblioteca'),news=el('button','appbtn alt','');news.hidden=true;
+const up=el('button','appbtn alt','Atualizar biblioteca'),news=el('button','appbtn alt',''),cfgb=el('button','appbtn alt','Configurações');news.hidden=true;
 const stat=t=>{$('#appstat').textContent=t},say=t=>{$('#datamsg').textContent=t};
 const day=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
 let shown='';
@@ -837,7 +869,7 @@ async function marks(){
 const IDLE=10000,LOOK=15000;
 let touched=0;
 for(const t of ['pointerdown','keydown','wheel'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
-const inWindow=()=>!!document.querySelector('dialog[open]'),inUse=()=>inWindow()||Date.now()-touched<IDLE;
+const inWindow=()=>!!document.querySelector('dialog[open]:not(#cfg)'),inUse=()=>inWindow()||Date.now()-touched<IDLE;
 let waiting=null; // a biblioteca mais nova que ainda não apareceu
 async function bring(d,calm){
   waiting=d;E.steamTs=d.steam_ts;
@@ -847,23 +879,37 @@ async function bring(d,calm){
 
 // A biblioteca se atualiza ao abrir, pelo botão e, com o app aberto, sozinha quando a Steam grava algo novo
 const watch=Compras.watcher();
-let running=false,by='',searching=false;
+let running=false,by='',searching=false,again=false;
+E.searching=true; // ao abrir, sempre começa uma busca
 T.event.listen('progresso',ev=>{const p=ev.payload;searching=p.total>0;if(searching)stat(`${p.etapa}: ${p.feito} de ${p.total}`);else if(by!=='sozinha')stat(p.etapa+'…')});
-T.event.listen('biblioteca',()=>invoke('load_games').then(d=>d&&bring(d,by!=='botao'),console.warn));
+// o que chega no meio da busca nunca interrompe quem está usando o app
+T.event.listen('biblioteca',ev=>invoke('load_games').then(d=>d&&bring(d,ev.payload||by!=='botao'),console.warn));
 async function refresh(how){
   if(running)return;
-  running=up.disabled=news.disabled=true;by=how;searching=false;
+  running=up.disabled=news.disabled=true;by=how;searching=again=false;E.searching=true;
   try{
     // the stamp comes first: what Steam writes during the reading asks for another one
     watch.read(await invoke('steam_stamp').catch(()=>null));
     const d=await invoke('refresh',{alone:how==='sozinha'});
-    bring(d,how!=='botao');
-    steamDate(true);
+    E.searching=false;
+    if(!again){
+      bring(d,how!=='botao');
+      steamDate(true);
+      if(d.faltam)stat(`Não consegui a duração de ${n(d.faltam,'jogo','jogos')}: o HowLongToBeat não respondeu. Tento de novo quando você abrir o app ou clicar em Atualizar biblioteca.`);
+    }
   }
   // alone and before the search, it is most likely Steam still writing: its next change asks for another reading
-  catch(e){if(how!=='sozinha'||searching)stat('A atualização parou: '+e);else console.warn(e)}
+  catch(e){
+    E.searching=false;
+    if(shown)E.render(true);
+    if(how!=='sozinha'||searching)stat('A atualização parou: '+e);else console.warn(e);
+    if(how!=='sozinha'&&!again)askMissing();
+  }
   running=up.disabled=news.disabled=false;
+  if(again)refresh('botao');
 }
+// outra conta ou outra pasta: a busca em andamento para, e a biblioteca é lida de novo
+function reread(){if(running)again=true;else refresh('botao')}
 up.onclick=()=>refresh('botao');
 async function look(){
   steamDate();
@@ -882,6 +928,53 @@ news.onclick=async()=>{
   try{await invoke('install_update')}catch(e){stat('Não consegui instalar a versão nova: '+e);running=up.disabled=news.disabled=false}
 };
 
+// Configurações
+const cfg=$('#cfg'),radio=(name,value,text,on)=>{
+  const l=document.createElement('label'),i=document.createElement('input');
+  l.className='opt';i.type='radio';i.name=name;i.value=value;i.checked=on;l.append(i,text);return l;
+};
+async function cfgDraw(){
+  const c=await invoke('settings'),auto=c.contas.find(a=>a.id===c.automatica);
+  const need={pasta:'Não encontrei a Steam neste computador. Escolha a pasta onde ela está instalada.',conta:'Há mais de uma conta da Steam neste computador. Escolha qual é a sua.'}[c.falta];
+  $('#cfgneed').hidden=!need;$('#cfgneed').textContent=need||'';
+  const focus=document.activeElement?.name==='conta';
+  const list=c.contas.map(a=>radio('conta',a.id,`${a.nome} · ${a.jogos?n(a.jogos,'jogo já jogado','jogos já jogados'):'nenhum jogo jogado'}`,a.id===c.conta));
+  if(c.automatica)list.unshift(radio('conta','','Automática: a última que entrou na Steam'+(auto?` (${auto.nome})`:''),!c.conta));
+  $('#cfgcontas').replaceChildren(...list);
+  if(!list.length)$('#cfgcontas').textContent='As contas aparecem aqui quando o app achar a Steam.';
+  if(focus)$('#cfgcontas input:checked')?.focus();
+  $('#cfgdir').textContent=c.erro||c.pasta+(c.pasta_escolhida?' (escolhida por você)':' (encontrada sozinha)');
+  $('#cfgauto').hidden=!c.pasta_escolhida;
+  for(const i of document.querySelectorAll('[name=vel]'))i.checked=!!i.value===c.devagar;
+  bkp(c.copia);
+  return c;
+}
+async function cfgOpen(){
+  say('');
+  try{await cfgDraw()}catch(e){say('Não consegui ler as configurações: '+e)}
+  if(!cfg.open)cfg.showModal();
+}
+// sem a pasta ou a conta não há o que mostrar: a janela abre no que falta escolher
+async function askMissing(){
+  const c=await invoke('settings').catch(()=>null);
+  if(!c?.falta||inWindow())return;
+  if(!shown)$('#headline').textContent='Falta uma escolha para ler sua biblioteca';
+  await cfgOpen();
+  (c.falta==='conta'?$('#cfgcontas input'):$('#cfgpick'))?.focus();
+}
+cfgb.onclick=cfgOpen;
+$('#cfgend').onclick=()=>cfg.close();
+cfg.addEventListener('close',()=>cfgb.focus({preventScroll:true}));
+const REREAD='Escolha guardada. Relendo a sua biblioteca.';
+const choose=async(command,args,told)=>{
+  try{if(await invoke(command,args)===false)return;await cfgDraw();say(told);if(told===REREAD)reread()}
+  catch(e){await cfgDraw().catch(()=>{});say('Não deu certo: '+e)}
+};
+$('#cfgcontas').onchange=e=>choose('set_account',{id:e.target.value||null},REREAD);
+$('#cfgvel').onchange=e=>choose('set_slow',{slow:!!e.target.value},'Escolha guardada.');
+$('#cfgpick').onclick=()=>choose('choose_steam_dir',{},REREAD);
+$('#cfgauto').onclick=()=>choose('auto_steam_dir',{},REREAD);
+
 const bkp=dir=>{$('#bkp').textContent=dir?'Cópia automática em '+dir:'Nenhuma cópia automática por enquanto.';$('#bkset').textContent=dir?'Trocar a pasta':'Escolher pasta da cópia';$('#bkoff').hidden=!dir};
 const act=(id,f)=>{$(id).onclick=async()=>{$(id).disabled=true;try{await f()}catch(e){say('Não deu certo: '+e)}$(id).disabled=false}};
 act('#bkset',async()=>{const d=await invoke('choose_backup_dir');if(d){bkp(d);say('Primeira cópia feita.')}});
@@ -894,7 +987,6 @@ act('#imp',async()=>{
 });
 
 (async()=>{
-  invoke('backup_dir').then(bkp,()=>bkp(null));
   T.app.getVersion().then(v=>{$('#ver').textContent='v'+v},console.warn);
   lookForUpdate();
   let lost='';

@@ -40,6 +40,8 @@ pub struct Entry {
 pub enum SearchError {
     /// HowLongToBeat asked us to slow down, or the token expired: wait and retry.
     Retry(String),
+    /// Refused with a token that had been working: it probably expired, and a new one may be enough.
+    Stale(String),
     Fatal(String),
 }
 
@@ -171,7 +173,11 @@ impl Client {
         }
         let r = req.json(&payload).send().await.map_err(|e| SearchError::Retry(e.to_string()))?;
         if !r.status().is_success() {
-            self.token = None;
+            // measured from when the token was made
+            let used = self.token.take().is_some_and(|t| t.at.elapsed() > Duration::from_secs(30));
+            if used && matches!(r.status().as_u16(), 401 | 403) {
+                return Err(SearchError::Stale(format!("HTTP {}", r.status())));
+            }
             if r.status().as_u16() == 404 {
                 self.search_url = None; // the endpoint moved: look for it again
             }

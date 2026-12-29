@@ -3,7 +3,8 @@
 //! No API key and no sign-in: everything comes from files the Steam client keeps on disk.
 
 use regex::Regex;
-use std::collections::{BTreeMap, HashMap, HashSet};
+use serde::Serialize;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 
@@ -299,7 +300,16 @@ pub fn parse_text_vdf(s: &str) -> Kv {
 const STEAM_ID64_BASE: u64 = 76_561_197_960_265_728;
 
 /// The Steam install folder: STEAM_PATH, the registry, or the usual places.
-pub fn steam_path() -> Result<PathBuf, String> {
+/// A folder where Steam is installed, and not just any folder.
+pub fn is_steam(p: &Path) -> bool {
+    p.join("appcache").is_dir()
+}
+
+/// The folder the user chose or, without a choice, the one found on this PC.
+pub fn steam_path(chosen: Option<&Path>) -> Result<PathBuf, String> {
+    if let Some(p) = chosen {
+        return if is_steam(p) { Ok(p.into()) } else { Err(format!("Não encontrei a Steam em {}.", p.display())) };
+    }
     if let Ok(p) = std::env::var("STEAM_PATH") {
         return Ok(PathBuf::from(p));
     }
@@ -325,40 +335,117 @@ pub fn steam_path() -> Result<PathBuf, String> {
     Err("Não encontrei a Steam neste computador.".into())
 }
 
-/// The most recently signed-in account, as its folder name under userdata.
-pub fn account_id(steam: &Path) -> Result<String, String> {
-    if let Ok(a) = std::env::var("STEAM_ACCOUNT") {
-        return Ok(a);
-    }
-    if let Ok(txt) = std::fs::read_to_string(steam.join("config/loginusers.vdf")) {
-        if let Some(Kv::Map(users)) = parse_text_vdf(&txt).get("users").cloned() {
-            for (sid, u) in &users {
-                if u.get("MostRecent").and_then(|v| v.int()) == Some(1) {
-                    if let Ok(n) = sid.parse::<u64>() {
-                        return Ok((n - STEAM_ID64_BASE).to_string());
-                    }
-                }
-            }
-        }
-    }
-    let users: Vec<String> = std::fs::read_dir(steam.join("userdata"))
-        .map_err(|e| e.to_string())?
-        .filter_map(|e| e.ok()?.file_name().into_string().ok())
-        .filter(|n| n != "0" && n.chars().all(|c| c.is_ascii_digit()))
-        .collect();
-    if users.len() == 1 {
-        return Ok(users[0].clone());
-    }
-    Err("Há mais de uma conta Steam neste PC: defina a variável STEAM_ACCOUNT.".into())
+/// An account of this PC, for the user to pick by name.
+#[derive(Serialize, Debug, PartialEq)]
+pub struct Account {
+    /// the folder name under userdata
+    pub id: String,
+    pub nome: String,
+    /// how many games it has played, to tell apart accounts without a name
+    pub jogos: usize,
 }
 
-fn playtimes(steam: &Path, account: &str) -> HashMap<u32, i64> {
-    let p = steam.join("userdata").join(account).join("config/localconfig.vdf");
-    let Ok(bytes) = std::fs::read(&p) else { return HashMap::new() };
+struct Login {
+    name: String,
+    recent: bool,
+    /// Unix time of the last sign-in
+    when: i64,
+}
+
+/// The accounts that have signed in here (config/loginusers.vdf), by their folder name under userdata.
+fn logins(steam: &Path) -> BTreeMap<String, Login> {
+    let bytes = std::fs::read(steam.join("config/loginusers.vdf")).unwrap_or_default();
     let v = parse_text_vdf(&String::from_utf8_lossy(&bytes));
+    let Some(Kv::Map(users)) = v.get("users") else { return BTreeMap::new() };
+    users
+        .iter()
+        .filter_map(|(sid, u)| {
+            let id = sid.parse::<u64>().ok()?.checked_sub(STEAM_ID64_BASE)?;
+            let int = |k: &str| u.get(k).and_then(|v| v.int()).unwrap_or(0);
+            let name = u.get("PersonaName").and_then(|v| v.str()).unwrap_or_default();
+            Some((id.to_string(), Login { name: unescape(&name), recent: int("MostRecent") == 1, when: int("Timestamp") }))
+        })
+        .collect()
+}
+
+/// A text of a .vdf file without the backslashes before quotes and backslashes.
+fn unescape(s: &str) -> String {
+    s.replace("\\\"", "\"").replace("\\\\", "\\")
+}
+
+fn account_folders(steam: &Path) -> Vec<String> {
+    let entries = std::fs::read_dir(steam.join("userdata")).into_iter().flatten();
+    entries
+        .filter_map(|e| e.ok()?.file_name().into_string().ok())
+        .filter(|n| n != "0" && n.chars().all(|c| c.is_ascii_digit()))
+        .collect()
+}
+
+/// The account to use when the user has not picked one: the last that signed in.
+pub fn automatic_account(steam: &Path) -> Option<String> {
+    if let Ok(a) = std::env::var("STEAM_ACCOUNT") {
+        return Some(a);
+    }
+    let users = logins(steam);
+    // Steam may leave none marked as the most recent, but still knows when each one signed in
+    let last = users.iter().filter(|(_, u)| u.recent || u.when > 0).max_by_key(|(_, u)| (u.recent, u.when));
+    if let Some((id, _)) = last {
+        return Some(id.clone());
+    }
+    let mut all = account_folders(steam);
+    all.extend(users.into_keys());
+    all.sort();
+    all.dedup();
+    if all.len() == 1 { all.pop() } else { None }
+}
+
+/// The account whose hours are read. A choice that is no longer in this Steam folder doesn't count.
+pub fn account_id(steam: &Path, chosen: Option<&str>) -> Result<String, String> {
+    if let Some(c) = chosen {
+        if account_folders(steam).iter().any(|f| f == c) || logins(steam).contains_key(c) {
+            return Ok(c.to_string());
+        }
+    }
+    automatic_account(steam).ok_or_else(|| "Escolha a sua conta da Steam em Configurações.".into())
+}
+
+/// Every account of this PC, the one that played the most games first.
+pub fn accounts(steam: &Path) -> Vec<Account> {
+    let users = logins(steam);
+    let ids: BTreeSet<String> = account_folders(steam).into_iter().chain(users.keys().cloned()).collect();
+    let mut out: Vec<Account> = ids
+        .into_iter()
+        .map(|id| {
+            let local = local_config(steam, &id);
+            let own = local.as_ref().and_then(|v| v.get("UserLocalConfigStore")?.get("friends")?.get("PersonaName")?.str());
+            let nome = users.get(&id).map(|u| u.name.clone()).filter(|n| !n.is_empty());
+            let nome = nome.or(own.map(|n| unescape(&n)).filter(|n| !n.is_empty())).unwrap_or_else(|| format!("Conta {id}"));
+            let jogos = local.as_ref().map_or(0, |v| played(v).values().filter(|m| **m > 0).count());
+            Account { id, nome, jogos }
+        })
+        .collect();
+    // two accounts with the same name: the number tells them apart
+    let mut times: HashMap<String, usize> = HashMap::new();
+    for a in &out {
+        *times.entry(a.nome.clone()).or_default() += 1;
+    }
+    for a in out.iter_mut().filter(|a| times[&a.nome] > 1) {
+        a.nome = format!("{} ({})", a.nome, a.id);
+    }
+    out.sort_by(|a, b| b.jogos.cmp(&a.jogos).then_with(|| a.nome.to_lowercase().cmp(&b.nome.to_lowercase())));
+    out
+}
+
+fn local_config(steam: &Path, account: &str) -> Option<Kv> {
+    let bytes = std::fs::read(steam.join("userdata").join(account).join("config/localconfig.vdf")).ok()?;
+    Some(parse_text_vdf(&String::from_utf8_lossy(&bytes)))
+}
+
+/// Minutes played of each game.
+fn played(v: &Kv) -> HashMap<u32, i64> {
     let apps = ["UserLocalConfigStore", "Software", "Valve", "Steam", "apps"]
         .iter()
-        .try_fold(&v, |acc, k| acc.get(k));
+        .try_fold(v, |acc, k| acc.get(k));
     let mut out = HashMap::new();
     if let Some(Kv::Map(m)) = apps {
         for (k, a) in m {
@@ -414,11 +501,11 @@ fn shown_apps(steam: &Path) -> Result<HashSet<u32>, String> {
 
 /// Every game in the library: licenses known to this client (own and Steam Family) that the
 /// library has shown, without demos, test servers and soundtracks.
-pub fn read_library(steam: &Path, tag_names: &HashMap<i64, String>) -> Result<Vec<Game>, String> {
-    let account = account_id(steam)?;
+pub fn read_library(steam: &Path, chosen: Option<&str>, tag_names: &HashMap<i64, String>) -> Result<Vec<Game>, String> {
+    let account = account_id(steam, chosen)?;
     let apps = read_appinfo(steam)?;
     let (licensed, shown) = (licensed_apps(steam)?, shown_apps(steam)?);
-    let pt = playtimes(steam, &account);
+    let pt = local_config(steam, &account).map(|v| played(&v)).unwrap_or_default();
     let bad = Regex::new(
         r"(?i)(public test|test server|experimental server|dedicated server|technical test|\bbeta\b|playtest|test environment|\bPTS\b|\bsdk\b|soundtrack|benchmark)",
     )
@@ -543,6 +630,69 @@ mod tests {
         assert_eq!(ymd(0), (1970, 1, 1));
         assert_eq!(ymd(1_709_164_800), (2024, 2, 29));
         assert_eq!(ymd(1_767_225_599), (2025, 12, 31));
+    }
+
+    /// A made-up Steam folder with these accounts signed in (SteamID, fields) and these under userdata.
+    fn steam_with(name: &str, users: &[(u64, &str)], folders: &[(&str, &str)]) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("estante-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("config")).unwrap();
+        std::fs::create_dir_all(dir.join("appcache")).unwrap();
+        let users: String = users.iter().map(|(n, f)| format!("\"{}\" {{ {f} }}\n", STEAM_ID64_BASE + n)).collect();
+        std::fs::write(dir.join("config/loginusers.vdf"), format!("\"users\" {{ {users} }}")).unwrap();
+        for (id, local) in folders {
+            let d = dir.join("userdata").join(id).join("config");
+            std::fs::create_dir_all(&d).unwrap();
+            std::fs::write(d.join("localconfig.vdf"), format!("\"UserLocalConfigStore\" {{ {local} }}")).unwrap();
+        }
+        dir
+    }
+
+    #[test]
+    fn the_automatic_account_is_the_last_that_signed_in() {
+        let auto = |users: &[(u64, &str)], folders: &[(&str, &str)]| {
+            let dir = steam_with("auto", users, folders);
+            let a = automatic_account(&dir);
+            std::fs::remove_dir_all(&dir).unwrap();
+            a
+        };
+        let two = [("5", ""), ("6", "")];
+        assert_eq!(auto(&[(5, r#""MostRecent" "1" "Timestamp" "10""#), (6, r#""MostRecent" "0" "Timestamp" "90""#)], &two), Some("5".into()));
+        assert_eq!(auto(&[(5, r#""MostRecent" "0" "Timestamp" "10""#), (6, r#""MostRecent" "0" "Timestamp" "90""#)], &two), Some("6".into()));
+        // nothing says which one: the user picks
+        assert_eq!(auto(&[(5, ""), (6, "")], &two), None);
+        assert_eq!(auto(&[], &two), None);
+        assert_eq!(auto(&[], &[("0", ""), ("6", ""), ("anonymous", "")]), Some("6".into()));
+    }
+
+    #[test]
+    fn the_choice_wins_while_the_account_is_there() {
+        let dir = steam_with("choice", &[(5, r#""MostRecent" "1""#)], &[("5", ""), ("6", "")]);
+        assert_eq!(account_id(&dir, None), Ok("5".into()));
+        assert_eq!(account_id(&dir, Some("6")), Ok("6".into()));
+        assert_eq!(account_id(&dir, Some("7")), Ok("5".into()));
+        std::fs::remove_dir_all(&dir).unwrap();
+        let dir = steam_with("choice", &[], &[("5", ""), ("6", "")]);
+        assert!(account_id(&dir, None).unwrap_err().contains("Configurações"));
+        assert_eq!(steam_path(Some(&dir)), Ok(dir.clone()));
+        assert!(steam_path(Some(&dir.join("userdata"))).is_err());
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn accounts_have_names_and_how_much_they_played() {
+        let apps = |a: &str| format!(r#""Software" {{ "Valve" {{ "Steam" {{ "apps" {{ {a} }} }} }} }}"#);
+        let two = apps(r#""10" { "Playtime" "5" } "20" { "Playtime" "9" } "30" { "Playtime" "0" }"#);
+        let own = format!(r#""friends" {{ "PersonaName" "De Casa" }} {}"#, apps(r#""10" { "Playtime" "5" }"#));
+        let dir = steam_with(
+            "names",
+            &[(5, r#""PersonaName" "Zé \"o\" Bom""#), (8, r#""PersonaName" "Igual""#), (9, r#""PersonaName" "Igual""#)],
+            &[("5", &two), ("6", &own), ("7", ""), ("8", "")],
+        );
+        let got: Vec<_> = accounts(&dir).into_iter().map(|a| (a.id, a.nome, a.jogos)).collect();
+        let want = [("5", "Zé \"o\" Bom", 2), ("6", "De Casa", 1), ("7", "Conta 7", 0), ("8", "Igual (8)", 0), ("9", "Igual (9)", 0)];
+        assert_eq!(got, want.map(|(a, b, c)| (a.to_string(), b.to_string(), c)));
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     struct App(u32, &'static str, &'static str, u32);
@@ -714,7 +864,7 @@ mod tests {
     #[test]
     #[ignore]
     fn reads_this_pc() {
-        let games = read_library(&steam_path().unwrap(), &HashMap::new()).unwrap();
+        let games = read_library(&steam_path(None).unwrap(), None, &HashMap::new()).unwrap();
         println!("{} jogos", games.len());
         assert!(!games.is_empty());
     }
