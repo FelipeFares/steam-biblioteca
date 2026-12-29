@@ -76,6 +76,7 @@ test('completar durações: quem entra e em que ordem', () => {
   const ignored = game({ h: null }), none = game({ h: null });
   const marks = new Map([[want.i, { status: 'quero' }], [ignored.i, { status: 'ignorar' }]]);
   const times = new Map([[none.i, { nome: null, h: null, hp: null, hf: null }]]);
-  const all = [ok, low, multi, done, noMc, high, ignored, none, want];
+  const searching = { ...low, i: 999, b: 1 }; // its time may still come
+  const all = [ok, low, multi, done, noMc, high, ignored, none, want, searching];
   assert.deepEqual(E.toComplete(all, marks, times).map(g => g.i), [want, high, noMc, low, multi, done].map(g => g.i));
 });

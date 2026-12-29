@@ -81,13 +81,13 @@
     return '';
   }
 
-  // Games without a time that the user hasn't settled yet. The ones that could be suggested come
+  // Games without a time that the user hasn't settled yet, leaving out the ones (b) still to be searched. The ones that could be suggested come
   // first, then the multiplayer-only ones, which rarely have a time, then the ones already played.
   const toComplete = (games, marks, times) => {
     const quality = g => g.mc || (g.st || 0) * 0.85;
     const group = g => statusOf(g, marks) === 'quero' ? 0 : !candidate(g, marks) ? 3 : g.mp ? 2 : 1;
     return games
-      .filter(g => !g.h && !times.has(g.i) && statusOf(g, marks) !== 'ignorar')
+      .filter(g => !g.h && !g.b && !times.has(g.i) && statusOf(g, marks) !== 'ignorar')
       .sort((a, b) => group(a) - group(b) || quality(b) - quality(a));
   };
 

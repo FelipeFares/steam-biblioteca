@@ -108,6 +108,15 @@ pub struct Row {
     /// when it came into the library (Unix time); none for what was there from the start
     #[serde(skip_serializing_if = "Option::is_none")]
     d: Option<u64>,
+    /// 1 while its time is still to be searched for
+    #[serde(skip_serializing_if = "Option::is_none")]
+    b: Option<u8>,
+}
+
+impl Row {
+    pub fn pending(self, yes: bool) -> Row {
+        Row { b: yes.then_some(1), ..self }
+    }
 }
 
 /// `since`: when the game came into the library; zero for what was there from the start.
@@ -132,6 +141,7 @@ pub fn row(g: &Game, h: Option<&Entry>, since: Option<u64>) -> Row {
         mu: h.filter(|e| e.multi).map(|_| 1),
         p: (g.played_min as f64 / 6.0).round() / 10.0,
         d: since.filter(|t| *t > 0),
+        b: None,
     }
 }
 

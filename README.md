@@ -17,13 +17,13 @@ O que o app mostra:
 
 Em [Releases](https://github.com/FelipeFares/steam-biblioteca/releases), baixe o instalador `.exe` (ou o `.msi`) da versão mais recente. O app é feito em Rust com [Tauri](https://tauri.app): não precisa de conta nem de chave de API.
 
-- Na primeira vez, ele lê a biblioteca do cliente Steam deste PC e busca a duração de cada jogo no HowLongToBeat, um por vez. Numa biblioteca de ~3.000 jogos, isso leva cerca de uma hora. Depois, ele se atualiza sozinho ao abrir e, com o app aberto, sempre que a Steam grava algo novo neste PC; só busca a duração dos jogos novos. Na primeira vez que a versão 0.6.3 abre, ela também tenta de novo, uma única vez, os jogos que as versões anteriores não acharam.
+- Na primeira vez, ele lê a biblioteca do cliente Steam deste PC e busca a duração de cada jogo no HowLongToBeat, um por vez. Numa biblioteca de ~3.000 jogos, isso leva cerca de uma hora, mas a biblioteca já aparece no começo e as durações vão chegando aos poucos. Depois, ele se atualiza sozinho ao abrir e, com o app aberto, sempre que a Steam grava algo novo neste PC; só busca a duração dos jogos novos. Na primeira vez que a versão 0.6.3 abre, ela também tenta de novo, uma única vez, os jogos que as versões anteriores não acharam.
 - **Já tenho?** confere uma lista de jogos: selecione-os na loja da Steam (carrinho, lista de desejos ou busca), copie e aperte Ctrl+V no app, fora de um campo de texto. Links e nomes, um por linha, também valem. Para cada um, a resposta é "já está na biblioteca", "não encontrei" ou "não sei", que aparece em pacotes, DLCs e nomes só parecidos.
 - **Comprou um jogo e ele não apareceu?** A Steam pode demorar a gravar a compra no disco, e é de lá que o app lê. Feche a Steam por completo (menu Steam → Sair) e abra-a de novo. O alto da janela mostra de quando são os dados da Steam.
 - **Jogar na Steam** abre o jogo direto no cliente Steam.
 - Cada jogo pode ter um **status** (quero jogar, jogando, já joguei, zerei, abandonei, não me interessa), o lugar onde você jogou e uma nota de 0 a 10.
 - **Corrigir duração** troca um tempo errado ou ausente: você escolhe o jogo certo no HowLongToBeat ou digita as horas. Atualizar a biblioteca não desfaz a correção.
-- **Seus dados** guarda uma cópia dos status, notas e correções numa pasta que você escolhe, como a do OneDrive, e também exporta e importa.
+- **Configurações** reúne as escolhas do app: a conta e a pasta da Steam, a velocidade da busca de durações e a cópia de segurança. A cópia guarda os status, notas e correções numa pasta que você escolhe, como a do OneDrive; dali também dá para exportar e importar.
 - Quando sai uma versão nova, aparece o botão **Instalar a versão…**. (A 0.1.0 não tem isso: para sair dela, baixe o instalador.)
 - Os dados ficam em `%APPDATA%\io.github.felipefares.estantesteam`.
 - O instalador não é assinado: o Windows pode avisar que o editor é desconhecido. Clique em "Mais informações" e depois em "Executar assim mesmo".
@@ -57,12 +57,12 @@ Tudo é lido do **cache local do cliente Steam** neste computador:
 
 O app só lê esses arquivos: não muda nada na Steam e não pede login. Com ele aberto, olha as datas deles a cada 15 segundos para saber se há algo novo.
 
-A pasta da Steam e a conta são detectadas automaticamente. Se houver mais de uma conta neste PC, ou se a Steam estiver num lugar incomum, use as variáveis `STEAM_PATH` e `STEAM_ACCOUNT` (a pasta numérica dentro de `Steam/userdata`).
+A pasta da Steam e a conta (a última que entrou) são detectadas automaticamente. Para trocar, use **Configurações**, que lista as contas pelo nome e abre sozinha quando o app não consegue descobrir. As variáveis `STEAM_PATH` e `STEAM_ACCOUNT`, das versões anteriores, ainda valem quando não há uma escolha ali.
 
 ## Avisos
 
 - **Dados pessoais:** a biblioteca, os status e as notas ficam só no seu computador, e na pasta de cópia, se você escolher uma. Pela internet, o app envia o nome dos jogos ao HowLongToBeat para buscar a duração, e baixa a lista de tags da Steam, as fontes do Google Fonts e, do GitHub, as versões novas. A lista colada em **Já tenho?** não sai do computador; o nome de um jogo dela só vai ao HowLongToBeat se você clicar em "Ver duração".
-- **HowLongToBeat:** não tem API oficial. O app consulta um jogo por vez, com pausas, e espera quando o site pede (HTTP 429). Respeite o site: não aumente o ritmo.
+- **HowLongToBeat:** não tem API oficial. O app consulta um jogo por vez, com pausas, e espera quando o site recusa. A cada recusa fica mais lento e, se elas continuarem, para e guarda o que já achou. Respeite o site: não aumente o ritmo.
 - O pareamento com o HowLongToBeat é feito pelo nome (mais o ano de lançamento). Quando o nome inteiro não dá resultado, o app tenta sem o que a Steam costuma acrescentar (ano, edição, remaster, expansão). Por isso, alguns jogos podem ser associados à versão errada. Use **Corrigir duração** nesses casos.
 - Jogos que são só multiplayer geralmente não têm tempo de campanha.
 - O formato binário do cache da Steam não é documentado e pode mudar com atualizações do cliente.
