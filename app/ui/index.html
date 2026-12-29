@@ -116,6 +116,25 @@ canvas{display:block;width:100%;height:clamp(360px,52vh,560px)}
 .srow{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.5em 5.5em;gap:12px;align-items:center;padding:9px 10px;border-radius:8px;cursor:pointer;background:none;border:0;color:inherit;font:inherit;text-align:left;width:100%}
 .srow:hover,.srow[aria-pressed=true]{background:var(--panel)}
 .srow .bar{height:14px;border-radius:4px;background:var(--line);position:relative}
+.nums{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-items:start}
+.num{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px}
+.num.all{grid-column:1/-1}
+.num h3{font-size:26px}
+.num h4{margin:0 0 4px;font:600 15px Barlow}
+.num p{margin:4px 0 0}
+.lados{display:grid;grid-template-columns:1fr 1fr;gap:18px 32px;margin-top:14px}
+.linhas{list-style:none;margin:0;padding:0}
+.linhas li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;padding:8px 0;font-size:15px}
+.linhas a{color:var(--ink);font-weight:600;text-decoration:none}
+.linhas a:hover{color:var(--blue)}
+.linhas .v{text-align:right;font-variant-numeric:tabular-nums}
+.linhas .barra{grid-column:1/-1;display:flex;gap:2px;height:10px}
+.linhas .barra i{border-radius:3px;min-width:3px}
+.sim1{background:#3987c5}
+.nao1{background:#d95b3c}
+.lenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin:10px 0 4px;font-size:14px;color:var(--mute)}
+.lenda i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+@media(max-width:900px){.nums,.lados{grid-template-columns:minmax(0,1fr)}}
 .srow .bar span{position:absolute;inset:0 auto 0 0;border-radius:4px}
 .srow em{font-style:normal;color:var(--mute);font-size:14px;text-align:right}
 .srow strong{text-align:right;font-weight:600}
@@ -187,7 +206,7 @@ footer p{max-width:80ch}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
+<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#lista">Lista completa</a><a href="#numeros">Estatísticas</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
 
 <section class="band" id="novos" style="background:#0b141c" aria-labelledby="novost" hidden><div class="wrap">
   <div class="bar2" style="margin:0"><h2 id="novost">Novos na estante</h2><button class="btn" id="novosoff" type="button">Dispensar</button></div>
@@ -306,12 +325,25 @@ footer p{max-width:80ch}
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
 </div></section>
 
+<section class="band" id="numeros"><div class="wrap">
+  <h2>Suas estatísticas</h2>
+  <p class="lead">Contas feitas com seus status, suas notas e as horas que a Steam registrou. Quanto mais jogos você marcar, mais elas dizem.</p>
+  <div class="kpis" id="numk"></div>
+  <div class="nums">
+    <div class="num all" id="numcrit"></div>
+    <div class="num" id="numfim"></div>
+    <div class="num" id="numh"></div>
+  </div>
+  <div class="revbar" id="numrev" hidden><span id="numrevn"></span><button class="btn" id="numrevgo" type="button">Revisar</button></div>
+</div></section>
+
 <footer class="band"><div class="wrap">
   <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada, e “Corrigir duração” resolve. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span><span id="updsteam"></span>.</p>
 </div></footer>
 
 <script src="escolha.js"></script>
 <script src="compras.js"></script>
+<script src="numeros.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -511,7 +543,42 @@ function list(){
   coversIn($('#rows'),true);
 }
 
-function render(same){save();legend();draw();novosDraw();hojeDraw();picks(same);list();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.lstyle}
+// Suas estatísticas
+const HMAX=8;
+const br=(v,d=0)=>v.toLocaleString('pt-BR',{maximumFractionDigits:d});
+const many=(n,one,more)=>`${br(n)} ${n===1?one:more}`;
+const styleName=s=>`<span><i class="sdot" style="background:${PAL[s]}"></i>${esc(S[s][1])}</span>`;
+const bars=(...L)=>`<span class="barra" aria-hidden="true">${L.filter(x=>x[1]>0).map(([c,w])=>`<i class="${c}" style="width:${w}%"></i>`).join('')}</span>`;
+function numerosDraw(){
+  const r=Numeros.stats(G,M),c=r.critica;
+  const K=[[br(r.zerei),r.zerei===1?'jogo zerado':'jogos zerados'],[br(r.abandonei),r.abandonei===1?'abandonado':'abandonados'],[br(r.campanha)+' h','de campanhas zeradas'],[br(r.horas)+' h','jogadas na Steam'],[r.notas.n?br(r.notas.media,1):'—',r.notas.n?'sua nota média, em '+many(r.notas.n,'jogo','jogos'):'sua nota média']];
+  $('#numk').innerHTML=K.map(k=>`<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
+
+  const d=Math.round(c.dif),side=(t,L,cls,no)=>`<div><h4>${t}</h4>${L.length?`<ul class="linhas">${L.map(x=>`<li>${storeLink(x.g.i,x.g.n)}<span class="v">você ${x.nota} · críticos ${x.g.mc}</span>${bars([cls,Math.abs(x.d)])}</li>`).join('')}</ul>`:`<p class="dim">${no}</p>`}</div>`;
+  $('#numcrit').innerHTML=!c.n?'<h3>Você e a crítica</h3><p class="dim">Dê uma nota a jogos que têm Metacritic para ver onde vocês discordam.</p>'
+    :`<h3>${c.n<5?'Você e a crítica':Math.abs(d)<3?'Suas notas batem com as da crítica':d>0?'Você é mais generoso que a crítica':'Você é mais exigente que a crítica'}</h3>
+    <p class="dim">${c.n<5?`Só ${many(c.n,'jogo tem','jogos têm')} a sua nota e a do Metacritic. Com cinco, já dá para comparar.`:`Em ${br(c.n)} jogos com as duas notas, a sua fica em média ${d?many(Math.abs(d),'ponto','pontos')+(d>0?' acima':' abaixo'):'igual'}, com a sua nota vezes 10.`} A barra é o tamanho da diferença.</p>
+    <div class="lados">${side('Você gostou mais',c.mais,'sim1','Nenhum jogo por enquanto.')}${side('A crítica gostou mais',c.menos,'nao1','Nenhum jogo por enquanto.')}</div>`;
+
+  const top=Math.max(1,...r.estilos.map(e=>e.zerei+e.abandonei)),l=r.larga;
+  $('#numfim').innerHTML=!r.estilos.length?'<h3>Como seus jogos terminam</h3><p class="dim">Marque jogos como “Zerei” ou “Abandonei” para ver quais estilos você leva até o fim.</p>'
+    :`<h3>${l?`O estilo que você mais larga é ${esc(low(S[l.s][1]))}`:'Como seus jogos terminam'}</h3>
+    ${l?`<p class="dim">Você abandonou ${l.abandonei} de ${l.zerei+l.abandonei}. Só entram estilos com três jogos ou mais terminados ou largados.</p>`:''}
+    <div class="lenda"><span><i class="sim1"></i>Zerados</span><span><i class="nao1"></i>Abandonados</span></div>
+    <ul class="linhas">${r.estilos.slice(0,HMAX).map(e=>`<li>${styleName(e.s)}<span class="v">${many(e.zerei,'zerado','zerados')} · ${many(e.abandonei,'abandonado','abandonados')}</span>${bars(['sim1',e.zerei/top*98],['nao1',e.abandonei/top*98])}</li>`).join('')}</ul>${rest(r.estilos)}`;
+
+  const H=r.porEstilo;
+  $('#numh').innerHTML=!H.length?'<h3>Suas horas</h3><p class="dim">A Steam ainda não registrou horas nos jogos desta biblioteca.</p>'
+    :`<h3>${H.length>1?`Seu estilo com mais horas é ${esc(low(S[H[0].s][1]))}`:'Suas horas por estilo'}</h3><p class="dim">Horas na Steam em cada estilo. O que você jogou fora dela não entra.</p>
+    <ul class="linhas" style="margin-top:10px">${H.slice(0,HMAX).map(e=>`<li>${styleName(e.s)}<span class="v">${fmtH(e.p)} em ${many(e.n,'jogo','jogos')}</span>${bars(['sim1',e.p/H[0].p*100])}</li>`).join('')}</ul>${rest(H)}`;
+
+  const n=Escolha.toReview(G,M).length;
+  $('#numrev').hidden=!n;
+  $('#numrevn').textContent=`${n===1?'1 jogo já aberto ainda não diz':br(n)+' jogos já abertos ainda não dizem'} se você zerou ou largou.`;
+}
+const rest=L=>L.length>HMAX?`<p class="note">E mais ${many(L.length-HMAX,'estilo','estilos')} com menos.</p>`:'';
+
+function render(same){save();legend();draw();novosDraw();hojeDraw();picks(same);list();numerosDraw();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.lstyle}
 // Durações corrigidas: valem no lugar da automática, que continua guardada em g.auto
 function applyTimes(){
   for(const g of G){
@@ -782,12 +849,14 @@ function revAnswer(k){
   commit(g.i,{...(old||{}),status:k,nota:v===''?null:+v});
   revShow();
 }
-$('#revgo').onclick=()=>{rev.queue=Escolha.toReview(G,M);rev.at=0;rev.done=[];$('#revmsg').textContent='';$('#rev').showModal();revShow()};
+let revFrom='#revgo'; // o botão que abriu a revisão: o foco volta para lá
+$('#numrevgo').onclick=()=>{$('#revgo').click();revFrom='#numrevgo'};
+$('#revgo').onclick=()=>{revFrom='#revgo';rev.queue=Escolha.toReview(G,M);rev.at=0;rev.done=[];$('#revmsg').textContent='';$('#rev').showModal();revShow()};
 $('#revbtns').onclick=e=>{const b=e.target.closest('[data-r]');if(b)revAnswer(b.dataset.r)};
 $('#revskip').onclick=()=>{rev.done[rev.at]=null;rev.at++;revShow()};
 $('#revback').onclick=()=>{const d=rev.done[--rev.at];if(d)commit(d.id,d.old||null);revShow()};
 $('#revend').onclick=()=>$('#rev').close();
-$('#rev').addEventListener('close',()=>{hojePick();hojeDraw();$('#revgo').focus()});
+$('#rev').addEventListener('close',()=>{hojePick();hojeDraw();$(revFrom).focus({preventScroll:true})});
 $('#rev').addEventListener('keydown',e=>{const b=REVBTN[+e.key-1];if(b&&e.target.tagName!=='SELECT'&&!e.ctrlKey&&!e.altKey&&!e.repeat){e.preventDefault();revAnswer(b[0])}});
 
 const setStyle=i=>{kept.clear();keptL.clear();st.lstyle=st.style=st.style===i&&i>=0?-1:i;st.page=0;render()};

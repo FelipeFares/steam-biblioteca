@@ -1,0 +1,48 @@
+// "Suas estatísticas": só contas, sem tocar na página.
+(function (root) {
+  const { PLAYED, statusOf } = root.Escolha;
+  const TOP = 5;
+  // fewer finished or dropped games than this say nothing about a style
+  const HABIT = 3;
+  const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
+
+  function stats(games, marks) {
+    const n = { zerei: 0, abandonei: 0, jogando: 0, joguei: 0 };
+    const styles = new Map();
+    const style = s => styles.get(s) || styles.set(s, { s, zerei: 0, abandonei: 0, p: 0, n: 0 }).get(s);
+    const notas = [], pairs = [];
+    let horas = 0, campanha = 0;
+    for (const g of games) {
+      const s = statusOf(g, marks), nota = PLAYED.has(s) ? marks.get(g.i).nota : null, e = style(g.s);
+      if (g.p > 0) { horas += g.p; e.p += g.p; e.n++; }
+      if (s in n) n[s]++;
+      if (s === 'zerei' || s === 'abandonei') e[s]++;
+      // the time that HowLongToBeat gives a multiplayer game is not a campaign
+      if (s === 'zerei' && g.h && !g.mu && !g.mp) campanha += g.h;
+      if (nota != null) {
+        notas.push(nota);
+        if (g.mc) pairs.push({ g, nota, d: nota * 10 - g.mc });
+      }
+    }
+    const all = [...styles.values()];
+    const estilos = all.filter(e => e.zerei + e.abandonei)
+      .map(({ s, zerei, abandonei }) => ({ s, zerei, abandonei }))
+      .sort((a, b) => b.zerei + b.abandonei - a.zerei - a.abandonei || b.zerei - a.zerei);
+    const rate = e => e.abandonei / (e.zerei + e.abandonei);
+    const larga = estilos.filter(e => e.abandonei > 1 && e.zerei + e.abandonei >= HABIT)
+      .sort((a, b) => rate(b) - rate(a) || b.abandonei - a.abandonei)[0] || null;
+    return {
+      ...n, horas, campanha,
+      notas: { n: notas.length, media: mean(notas) },
+      critica: {
+        n: pairs.length, dif: mean(pairs.map(x => x.d)),
+        mais: pairs.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, TOP),
+        menos: pairs.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, TOP),
+      },
+      estilos, larga,
+      porEstilo: all.filter(e => e.p > 0).map(({ s, p, n }) => ({ s, p, n })).sort((a, b) => b.p - a.p),
+    };
+  }
+
+  root.Numeros = { stats };
+})(typeof window === 'undefined' ? globalThis : window);

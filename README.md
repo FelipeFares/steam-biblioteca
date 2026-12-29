@@ -11,7 +11,8 @@ O que o app mostra:
 - **O que jogo hoje?**: você diz quanto tempo tem, e ele sugere três jogos, com o motivo de cada um: dois do seu gosto e um para variar;
 - uma revisão rápida dos jogos que você já abriu, para dizer com um clique se zerou, largou ou ainda joga;
 - **Completar durações**: passa pelos jogos sem tempo de campanha, um por vez, já com os resultados do HowLongToBeat para escolher com um clique;
-- uma lista completa com filtros por estilo, mecânica, duração, nota e situação.
+- uma lista completa com filtros por estilo, mecânica, duração, nota e situação;
+- **Suas estatísticas**: zerados, abandonados e horas, suas notas comparadas com as do Metacritic e os estilos que você mais larga.
 
 ## Baixar o app (Windows)
 

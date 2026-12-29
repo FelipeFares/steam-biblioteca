@@ -2,6 +2,14 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 0.7.0
+
+### Melhorias
+
+- **Suas estatísticas**, no fim da página: jogos zerados e abandonados, horas de campanha zeradas e horas na Steam.
+- Suas notas comparadas com as do Metacritic: se você é mais generoso ou mais exigente que a crítica, e os jogos em que vocês mais discordam.
+- Quais estilos você leva até o fim, qual você mais larga e em quais passou mais horas.
+
 ## 0.6.6
 
 ### Correções
