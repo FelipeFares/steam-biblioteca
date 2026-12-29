@@ -2,6 +2,13 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 0.6.6
+
+### Correções
+
+- Fechar o app no meio da busca de durações não perde mais nada: cada resultado é guardado na hora.
+- Quando a pasta da Steam está incompleta, o app diz em português o que falta e o que fazer. Outros erros ao ler e gravar arquivos também aparecem em português.
+
 ## 0.6.5
 
 ### Melhorias

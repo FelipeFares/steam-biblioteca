@@ -1,11 +1,13 @@
 mod arrivals;
 mod classify;
 mod config;
+mod erro;
 mod hltb;
 mod marks;
 mod owned;
 mod steam;
 
+use erro::why;
 use marks::{Mark, Marks, Shelf, Time};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -40,7 +42,7 @@ struct Progress {
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let d = app.path().app_data_dir().map_err(|e| e.to_string())?;
-    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+    std::fs::create_dir_all(&d).map_err(|e| format!("não consegui criar a pasta {}: {}", d.display(), why(&e)))?;
     Ok(d)
 }
 
@@ -51,8 +53,10 @@ fn read_json<T: serde::de::DeserializeOwned + Default>(p: &PathBuf) -> T {
 /// Writes through a temporary file, so a crash never leaves half a file behind.
 fn write_json<T: Serialize>(p: &PathBuf, v: &T) -> Result<(), String> {
     let tmp = p.with_extension("tmp");
-    std::fs::write(&tmp, serde_json::to_vec(v).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, p).map_err(|e| e.to_string())
+    let bytes = serde_json::to_vec(v).map_err(|e| e.to_string())?;
+    let failed = |e| format!("não consegui gravar {}: {}", p.display(), why(&e));
+    std::fs::write(&tmp, bytes).map_err(failed)?;
+    std::fs::rename(&tmp, p).map_err(failed)
 }
 
 fn say(app: &AppHandle, etapa: &str, feito: usize, total: usize) {
@@ -124,7 +128,14 @@ fn to_search<'a>(games: &'a [steam::Game], times: &Times, before: &HashSet<u32>,
     games.iter().filter(|g| !searched(g) && !(alone && before.contains(&g.id))).collect()
 }
 
-/// How many searches go by between two moments of saving and showing what was found.
+/// Puts what a search found in the cache and on the disk, so closing the app loses nothing. One
+/// that can't be written now (an antivirus may be reading the file) goes with the next.
+fn keep(path: &PathBuf, cache: &mut Times, id: u32, e: hltb::Entry) {
+    cache.insert(id.to_string(), Some(e));
+    let _ = write_json(path, cache);
+}
+
+/// How many searches go by between two moments of showing what was found.
 const BATCH: usize = 25;
 
 async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
@@ -191,7 +202,7 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
         };
         let done = |n: usize, id: u32, e: Option<hltb::Entry>| {
             if let Some(e) = e {
-                cache.insert(id.to_string(), Some(e));
+                keep(&cache_path, &mut cache, id, e);
             }
             pending.remove(&id);
             if (n + 1) % BATCH == 0 && n + 1 < total {
@@ -367,7 +378,7 @@ async fn cover(app: AppHandle, id: u32) -> Result<tauri::ipc::Response, String> 
 /// Opens the game in the Steam client.
 #[tauri::command]
 fn play(id: u32) -> Result<(), String> {
-    open::that_detached(format!("steam://rungameid/{id}")).map_err(|e| format!("não consegui abrir a Steam: {e}"))
+    open::that_detached(format!("steam://rungameid/{id}")).map_err(|e| format!("não consegui abrir a Steam: {}", why(&e)))
 }
 
 /// Today on the clock of this PC, for the name of the copy.
@@ -625,7 +636,7 @@ async fn import_marks(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Opti
     let Some(picked) = file_dialog(&app).add_filter("Estante", &["json"]).blocking_pick_file() else {
         return Ok(None);
     };
-    let bytes = std::fs::read(picked.into_path().map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let bytes = std::fs::read(picked.into_path().map_err(|e| e.to_string())?).map_err(|e| format!("não consegui ler o arquivo: {}", why(&e)))?;
     let _held = lock.0.lock().map_err(|e| e.to_string())?;
     let dir = data_dir(&app)?;
     let jogos = marks::import(&dir, &bytes)?;
@@ -733,6 +744,20 @@ mod tests {
         let ids = |alone| to_search(&games, &times, &before, alone).iter().map(|g| g.id).collect::<Vec<_>>();
         assert_eq!(ids(false), [20, 30]);
         assert_eq!(ids(true), [30]);
+    }
+
+    #[test]
+    fn each_search_is_on_the_disk_at_once() {
+        let dir = std::env::temp_dir().join(format!("estante-busca-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (path, mut cache) = (dir.join("hltb.json"), Times::new());
+        for id in 1..=3 {
+            keep(&path, &mut cache, id, hltb::Entry { main: Some(7.5), ..Default::default() });
+            let disk: Times = read_json(&path);
+            assert_eq!(disk.len(), id as usize);
+            assert_eq!(disk[&id.to_string()].as_ref().unwrap().main, Some(7.5));
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
