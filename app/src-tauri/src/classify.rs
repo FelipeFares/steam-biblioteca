@@ -105,6 +105,9 @@ pub struct Row {
     #[serde(skip_serializing_if = "Option::is_none")]
     mu: Option<u8>,
     p: f64,
+    /// when it was last played (Unix time)
+    #[serde(skip_serializing_if = "Option::is_none")]
+    u: Option<i64>,
     /// when it came into the library (Unix time); none for what was there from the start
     #[serde(skip_serializing_if = "Option::is_none")]
     d: Option<u64>,
@@ -140,6 +143,7 @@ pub fn row(g: &Game, h: Option<&Entry>, since: Option<u64>) -> Row {
         mp: mp_only as u8,
         mu: h.filter(|e| e.multi).map(|_| 1),
         p: (g.played_min as f64 / 6.0).round() / 10.0,
+        u: g.last_played,
         d: since.filter(|t| *t > 0),
         b: None,
     }
@@ -164,7 +168,7 @@ mod tests {
 
     #[test]
     fn row_tells_when_the_time_is_of_a_multiplayer_game() {
-        let g = Game { id: 1, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let g = Game { id: 1, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0, last_played: None };
         let mu = |multi| serde_json::to_value(row(&g, Some(&Entry { multi, ..Entry::default() }), None)).unwrap().get("mu").cloned();
         assert_eq!(mu(true), Some(1.into()));
         assert_eq!(mu(false), None);
@@ -172,7 +176,7 @@ mod tests {
 
     #[test]
     fn row_tells_when_a_new_game_arrived() {
-        let g = Game { id: 1, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let g = Game { id: 1, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0, last_played: None };
         let d = |since| serde_json::to_value(row(&g, None, since)).unwrap().get("d").cloned();
         assert_eq!(d(Some(500)), Some(500.into()));
         assert_eq!(d(Some(0)), None); // there from the start

@@ -737,7 +737,7 @@ mod tests {
 
     #[test]
     fn a_refresh_by_itself_only_searches_the_games_that_just_arrived() {
-        let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0, last_played: None };
         let games = [game(10), game(20), game(30)];
         let times = Times::from([("10".into(), Some(hltb::Entry::default()))]); // searched, and the site doesn't have it
         let before = HashSet::from([10, 20]); // the search for 20 failed, and 30 has just arrived
@@ -762,7 +762,7 @@ mod tests {
 
     #[test]
     fn what_the_old_search_did_not_find_is_searched_once_more() {
-        let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 };
+        let game = |id| steam::Game { id, name: String::new(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0, last_played: None };
         let games = [game(10), game(20)];
         // the way each version writes "not found" in hltb.json
         let old: Times = serde_json::from_str(r#"{"10": null, "20": {"hltb_id": 7, "hltb_name": "Jogo", "sim": 1.0}}"#).unwrap();
@@ -796,7 +796,7 @@ mod tests {
     /// Searches this many games: how many asks, how long, which were settled, and the gap at the end.
     fn searched(games: u32, answers: Vec<hltb::SearchError>, always: bool) -> (usize, u64, Vec<bool>, Duration) {
         let games: Vec<_> = (0..games)
-            .map(|id| steam::Game { id, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0 })
+            .map(|id| steam::Game { id, name: "Jogo".into(), tags: vec![], mc: None, steam_pct: None, year: None, played_min: 0, last_played: None })
             .collect();
         let todo: Vec<_> = games.iter().collect();
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build().unwrap();

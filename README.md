@@ -12,7 +12,7 @@ O que o app mostra:
 - uma revisão rápida dos jogos que você já abriu, para dizer com um clique se zerou, largou ou ainda joga;
 - **Completar durações**: passa pelos jogos sem tempo de campanha, um por vez, já com os resultados do HowLongToBeat para escolher com um clique;
 - uma lista completa com filtros por estilo, mecânica, duração, nota e situação;
-- **Suas estatísticas**: zerados, abandonados e horas, suas notas comparadas com as do Metacritic e os estilos que você mais larga.
+- **Suas estatísticas**: zerados e abandonados ano a ano, horas, suas notas comparadas com as do Metacritic e os estilos que você mais larga.
 
 ## Baixar o app (Windows)
 

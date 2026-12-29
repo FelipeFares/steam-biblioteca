@@ -6,17 +6,40 @@
   const HABIT = 3;
   const mean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null;
 
+  // finished or dropped: the only statuses that have a date
+  const ENDED = new Set(['zerei', 'abandonei']);
+  const iso = d => [String(d.getFullYear()).padStart(4, '0'), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+  const validDate = (v, today) => /^\d{4}-\d\d-\d\d$/.test(v || '') && v >= '1970' && v <= today;
+
+  // When the game was finished or dropped, as far as the app can tell. The user can correct it.
+  // The day of the click is only right for who was playing: the others may be years old.
+  function dateFor(g, old, status, today) {
+    if (!ENDED.has(status)) return null;
+    if (old && ENDED.has(old.status)) return old.quando || null;
+    const steam = g.u && !old?.onde ? iso(new Date(g.u * 1000)) : null;
+    if (steam && validDate(steam, today)) return steam;
+    return old?.status === 'jogando' ? today : null;
+  }
+
   function stats(games, marks) {
     const n = { zerei: 0, abandonei: 0, jogando: 0, joguei: 0 };
     const styles = new Map();
     const style = s => styles.get(s) || styles.set(s, { s, zerei: 0, abandonei: 0, p: 0, n: 0 }).get(s);
-    const notas = [], pairs = [];
-    let horas = 0, campanha = 0;
+    const notas = [], pairs = [], years = new Map();
+    let horas = 0, campanha = 0, semData = 0;
     for (const g of games) {
       const s = statusOf(g, marks), nota = PLAYED.has(s) ? marks.get(g.i).nota : null, e = style(g.s);
       if (g.p > 0) { horas += g.p; e.p += g.p; e.n++; }
       if (s in n) n[s]++;
-      if (s === 'zerei' || s === 'abandonei') e[s]++;
+      if (ENDED.has(s)) {
+        e[s]++;
+        const ano = parseInt(marks.get(g.i).quando, 10);
+        if (!ano) semData++;
+        else {
+          if (!years.has(ano)) years.set(ano, { ano, zerei: 0, abandonei: 0 });
+          years.get(ano)[s]++;
+        }
+      }
       // the time that HowLongToBeat gives a multiplayer game is not a campaign
       if (s === 'zerei' && g.h && !g.mu && !g.mp) campanha += g.h;
       if (nota != null) {
@@ -39,10 +62,11 @@
         mais: pairs.filter(x => x.d > 0).sort((a, b) => b.d - a.d).slice(0, TOP),
         menos: pairs.filter(x => x.d < 0).sort((a, b) => a.d - b.d).slice(0, TOP),
       },
-      estilos, larga,
+      estilos, larga, semData,
+      anos: [...years.values()].sort((a, b) => b.ano - a.ano),
       porEstilo: all.filter(e => e.p > 0).map(({ s, p, n }) => ({ s, p, n })).sort((a, b) => b.p - a.p),
     };
   }
 
-  root.Numeros = { stats };
+  root.Numeros = { stats, dateFor, validDate, iso, ENDED };
 })(typeof window === 'undefined' ? globalThis : window);

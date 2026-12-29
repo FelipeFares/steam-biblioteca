@@ -62,3 +62,46 @@ test('biblioteca vazia', () => {
   const r = N.stats([], new Map());
   assert.deepEqual([r.zerei, r.horas, r.notas.media, r.critica.dif, r.larga], [0, 0, null, null, null]);
 });
+
+const day = (y, m, d) => new Date(y, m - 1, d, 20).getTime() / 1000;
+
+test('a data de quem zera ou larga vem da última vez que jogou na Steam', () => {
+  const g = game({ p: 5, u: day(2019, 5, 3) });
+  assert.equal(N.dateFor(g, undefined, 'zerei', '2027-01-02'), '2019-05-03');
+  assert.equal(N.dateFor(g, { status: 'jogando' }, 'abandonei', '2027-01-02'), '2019-05-03');
+  // só quem terminou ou largou tem data
+  for (const s of ['quero', 'jogando', 'joguei', 'ignorar', '']) assert.equal(N.dateFor(g, { status: 'zerei', quando: '2020-01-01' }, s, '2027-01-02'), null);
+});
+
+test('sem a data da Steam, só vale hoje para quem vinha jogando', () => {
+  const g = game();
+  assert.equal(N.dateFor(g, { status: 'jogando' }, 'zerei', '2027-01-02'), '2027-01-02');
+  // pode ser um jogo de anos atrás: melhor sem data do que com a errada
+  assert.equal(N.dateFor(g, undefined, 'zerei', '2027-01-02'), null);
+  // quem jogou em outro lugar: a última vez na Steam não diz nada
+  assert.equal(N.dateFor(game({ p: 1, u: day(2019, 5, 3) }), { status: 'joguei', onde: 'PS5' }, 'zerei', '2027-01-02'), null);
+});
+
+test('a data que já existe fica', () => {
+  const g = game({ p: 5, u: day(2019, 5, 3) });
+  assert.equal(N.dateFor(g, { status: 'zerei', quando: '2018-01-01' }, 'abandonei', '2027-01-02'), '2018-01-01');
+  // a data que a pessoa apagou não volta sozinha
+  assert.equal(N.dateFor(g, { status: 'zerei' }, 'zerei', '2027-01-02'), null);
+});
+
+test('datas aceitas', () => {
+  for (const ok of ['2019-05-03', '1970-01-01', '2027-01-02']) assert.ok(N.validDate(ok, '2027-01-02'), ok);
+  for (const bad of ['0201-05-03', '2027-01-03', '', null]) assert.ok(!N.validDate(bad, '2027-01-02'), bad);
+});
+
+test('zerados e abandonados por ano', () => {
+  const g = Array.from({ length: 6 }, () => game());
+  const m = new Map([
+    [g[0].i, { status: 'zerei', quando: '2027-01-02' }], [g[1].i, { status: 'abandonei', quando: '2027-03-01' }],
+    [g[2].i, { status: 'zerei', quando: '2019-12-31' }], [g[3].i, { status: 'zerei' }],
+    [g[4].i, { status: 'jogando', quando: '2027-01-01' }], [99999, { status: 'zerei', quando: '2027-01-01' }],
+  ]);
+  const r = N.stats(g, m);
+  assert.deepEqual(r.anos, [{ ano: 2027, zerei: 1, abandonei: 1 }, { ano: 2019, zerei: 1, abandonei: 0 }]);
+  assert.equal(r.semData, 1);
+});
