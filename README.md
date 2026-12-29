@@ -43,7 +43,7 @@ Testes: `npm test` em `app` (sugestões, listas coladas e jogos novos) e `cargo 
 
 ### Publicar uma versão
 
-Mude a versão em `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml` e `app/package.json` e leve a mudança ao `main`. Depois, em [Actions → Release](https://github.com/FelipeFares/steam-biblioteca/actions/workflows/release.yml), clique em **Run workflow**, com a branch `main`. Enviar uma tag também funciona (`git tag v0.2.0 && git push origin v0.2.0`), mas use só um dos dois. O GitHub Actions compila, assina, confere os arquivos e só então publica a release, com o `latest.json` que o app consulta para saber se há versão nova. A tag precisa ser igual à versão do app.
+Mude a versão em `app/src-tauri/tauri.conf.json`, `app/src-tauri/Cargo.toml` e `app/package.json`, escreva em `NOVIDADES.md` o que ela traz (Melhorias e Correções) e leve a mudança ao `main`. Esse texto vai para a release; sem ele, os testes falham e nada é publicado. Depois, em [Actions → Release](https://github.com/FelipeFares/steam-biblioteca/actions/workflows/release.yml), clique em **Run workflow**, com a branch `main`. Enviar uma tag também funciona (`git tag v0.2.0 && git push origin v0.2.0`), mas use só um dos dois. O GitHub Actions compila, assina, confere os arquivos e só então publica a release, com o `latest.json` que o app consulta para saber se há versão nova. A tag precisa ser igual à versão do app.
 
 A assinatura usa a chave do segredo `TAURI_SIGNING_PRIVATE_KEY`. Guarde uma cópia: os apps instalados só aceitam versões assinadas com ela. Num fork, gere a sua com `npx tauri signer generate` e troque a `pubkey` e o endereço em `tauri.conf.json`.
 

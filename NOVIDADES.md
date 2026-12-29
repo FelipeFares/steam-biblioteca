@@ -1,0 +1,110 @@
+# Novidades
+
+O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
+
+## 0.6.5
+
+### Melhorias
+
+- **Configurações**, no alto da janela, reúne a conta e a pasta da Steam, a velocidade da busca de durações e a cópia de segurança. Ninguém mais precisa criar variáveis no Windows.
+- As contas da Steam aparecem pelo nome, com quantos jogos cada uma já jogou. A tela abre sozinha quando falta escolher a conta ou a pasta.
+- Na primeira vez, a biblioteca aparece logo, e as durações chegam aos poucos.
+- A busca no HowLongToBeat fica mais lenta a cada recusa do site e, se ele não responder, para e guarda o que já achou.
+- Os instaladores estão em português.
+
+### Correções
+
+- Com mais de uma conta no computador, o app às vezes não sabia qual usar, mesmo quando a Steam guardava a data do último login.
+- Com o HowLongToBeat fora do ar, o app insistia por muito tempo, e as compras novas podiam demorar a aparecer.
+
+## 0.6.4
+
+### Melhorias
+
+- A lista completa foi redesenhada: capas, colunas alinhadas, status e botões à direita, e filtros num painel.
+- Quando nada combina com os filtros, a lista avisa.
+
+### Correções
+
+- Buscar ou filtrar na lista completa não mexe mais nas sugestões nem no mapa.
+- Clicar num ponto do mapa sempre mostra o jogo na lista.
+
+## 0.6.3
+
+### Melhorias
+
+- O app acha a duração de mais jogos: ignora o que a Steam acrescenta ao nome, como ano, edição, remaster e expansão. Os que não foram achados antes são procurados mais uma vez.
+
+### Correções
+
+- Um jogo não recebe mais a duração da continuação ou de outra versão, como "Resident Evil 4 (2005)" e o de 2023.
+- Jogos multiplayer, como Helldivers 2, não são mais tratados como DLC. Eles também ficam fora das sugestões com limite de tempo.
+
+## 0.6.2
+
+### Correções
+
+- "Já tenho?" reconhece nomes em português, como "The Last of Us Parte I".
+- "Já tenho?" sugere o nome mais próximo, mesmo com palavras a mais no meio.
+- O nome da cópia de segurança usa a data do computador. À noite, saía com a do dia seguinte.
+
+## 0.6.1
+
+### Correções
+
+- "Já tenho?" acha jogos com o nome incompleto ou com número diferente, como "Witcher 3" e "Dark Souls 3".
+- Ctrl+V abre "Já tenho?" mesmo com um filtro ou status selecionado.
+- Datas, "Em breve" e avisos de desconto não viram mais jogos na lista colada.
+- Dois jogos com o mesmo nome são conferidos, e não só um.
+- O resumo de "Já tenho?" aparece inteiro na janela pequena.
+- "Novos na estante" mostra a capa que chega depois do jogo.
+
+## 0.6.0
+
+### Melhorias
+
+- **Já tenho?** confere uma lista copiada da loja da Steam e diz o que já está na sua biblioteca ou na da família.
+- **Novos na estante** mostra os jogos que acabaram de chegar, para você dar um status.
+- A biblioteca se atualiza sozinha quando a Steam grava algo novo.
+- O alto da janela mostra de quando são os dados da Steam.
+
+## 0.5.0
+
+### Melhorias
+
+- **Completar durações** passa pelos jogos sem duração, um por vez.
+
+### Correções
+
+- A busca de durações entende nomes com travessão, apóstrofo curvo, símbolos e palavras de edição.
+- A faixa da revisão rápida some quando não há nada a revisar.
+
+## 0.4.0
+
+### Melhorias
+
+- **Corrigir duração** troca um tempo errado ou ausente: você escolhe o jogo certo no HowLongToBeat ou digita as horas.
+- O alto da janela mostra a versão do app.
+
+## 0.3.0
+
+### Melhorias
+
+- **O que jogo hoje?** sugere três jogos para o tempo que você tem e explica por quê.
+- **Revisão rápida** pergunta como ficou cada jogo que você já abriu.
+- "Quero jogar" vale mais que as horas: um jogo aberto por dez minutos pode voltar às sugestões.
+
+## 0.2.0
+
+### Melhorias
+
+- Status e nota para cada jogo, com o lugar onde você jogou.
+- Cópia de segurança automática, exportar e importar.
+- O app avisa quando há versão nova e a instala.
+- A biblioteca se atualiza ao abrir.
+
+## 0.1.0
+
+### Melhorias
+
+- Primeira versão do app para Windows: a sua biblioteca Steam por duração, nota e estilo, com o botão "Jogar na Steam".
