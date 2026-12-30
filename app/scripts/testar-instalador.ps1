@@ -1,0 +1,74 @@
+# Instala a 1.0.0, a última com o nome antigo, e atualiza para a versão recém-compilada, como o app
+# faz. No fim só pode existir um app, com o nome novo. Mexe no Windows em que roda: é para o CI.
+$ErrorActionPreference = 'Stop'
+if (-not $env:CI) { throw 'Este teste instala e remove o app. Rode só no CI.' }
+$new = 'Minha Estante'; $old = 'Minha estante Steam'
+$version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
+$bundle = 'src-tauri/target/release/bundle'
+$exe = (Get-Item "$bundle/nsis/*_${version}_x64-setup.exe").FullName
+$msi = (Get-Item "$bundle/msi/*_${version}_x64_pt-BR.msi").FullName
+$from = 'https://github.com/FelipeFares/steam-biblioteca/releases/download/v1.0.0/Minha.estante.Steam_1.0.0_x64'
+$tmp = Join-Path $env:RUNNER_TEMP 'instalador'; New-Item $tmp -ItemType Directory -Force | Out-Null
+Invoke-WebRequest "$from-setup.exe" -OutFile "$tmp/velho.exe"
+Invoke-WebRequest "${from}_pt-BR.msi" -OutFile "$tmp/velho.msi"
+
+$data = "$env:APPDATA\io.github.felipefares.estantesteam"; $marks = "$data\teste.txt"
+New-Item $data -ItemType Directory -Force | Out-Null; Set-Content $marks 'fica'
+$lnk = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))
+function Run($file, $arguments) {
+  $p = Start-Process $file $arguments -Wait -PassThru
+  if ($p.ExitCode) { throw "$file $arguments terminou com $($p.ExitCode)" }
+}
+function Check($what, $ok) { if ($ok) { "ok     $what" } else { "FALHOU $what"; $script:bad = $true } }
+function Apps {
+  Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction Ignore |
+    Where-Object DisplayName -like 'Minha estante*'
+}
+function One($case) {
+  $a = @(Apps)
+  Check "${case}: só um app, com o nome e a versão novos" ($a.Count -eq 1 -and $a[0].DisplayName -ceq $new -and $a[0].DisplayVersion -eq $version)
+  Check "${case}: os dados ficaram" (Test-Path $marks)
+}
+function Links($name) { @($lnk | Where-Object { Test-Path "$_\$name.lnk" }).Count }
+function Remove($dir) {
+  Start-Process "$dir\uninstall.exe" "/S _?=$dir" -Wait
+  Remove-Item $dir -Recurse -Force
+  Check 'desinstalar não deixa o app nem atalhos' (-not (Apps) -and -not (Links $new) -and (Test-Path $marks))
+}
+$oldDir = "$env:LOCALAPPDATA\$old"; $newDir = "$env:LOCALAPPDATA\$new"
+
+foreach ($how in '/P /UPDATE', '/S /UPDATE', '/S') {
+  Run "$tmp/velho.exe" '/S'
+  Check "$how`: a 1.0.0 está instalada" (@(Apps).Count -eq 1 -and (Links $old) -eq 2)
+  Run $exe $how
+  One $how
+  Check "$how`: na mesma pasta, sem criar outra" ((Get-Item "$oldDir\estante-steam.exe").VersionInfo.ProductVersion -like "$version*" -and -not (Test-Path $newDir))
+  Check "$how`: os dois atalhos têm o nome novo" ((Links $new) -eq 2 -and (Links $old) -eq 0)
+  $target = (New-Object -ComObject WScript.Shell).CreateShortcut("$($lnk[0])\$new.lnk").TargetPath
+  Check "$how`: o atalho abre o app" (Test-Path $target)
+  Run $exe $how # a próxima atualização encontra a pasta sozinha
+  One "$how de novo"
+  Check "$how de novo: na mesma pasta" (-not (Test-Path $newDir))
+  Remove $oldDir
+}
+
+Run "$tmp/velho.exe" '/S'
+$other = "$tmp\outra pasta"
+Run $exe "/S /D=$other"
+One 'outra pasta'
+Check 'outra pasta: o app antigo saiu' ((Test-Path "$other\estante-steam.exe") -and -not (Test-Path $oldDir))
+Remove $other
+
+Run $exe '/S'
+One 'do zero'
+Check 'do zero: na pasta com o nome novo' (Test-Path "$newDir\estante-steam.exe")
+Remove $newDir
+
+Run msiexec "/i `"$tmp\velho.msi`" /qn"
+Check 'msi: a 1.0.0 está instalada' (@(Apps).Count -eq 1)
+Run msiexec "/i `"$msi`" /qn"
+One 'msi'
+Run msiexec "/x `"$msi`" /qn"
+Check 'msi: desinstalar não deixa o app' (-not (Apps))
+Remove-Item $marks
+if ($bad) { exit 1 }

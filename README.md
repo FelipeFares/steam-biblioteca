@@ -1,6 +1,6 @@
-# Minha estante Steam
+# Minha Estante
 
-Um app para Windows, para explorar a sua biblioteca Steam inteira, incluindo os jogos da Família Steam. Ele cruza a **duração** de cada jogo (HowLongToBeat) com a **nota no Metacritic** e agrupa tudo por **estilo e mecânica**.
+Todos os seus jogos, de todas as lojas: um app para Windows, para explorar a sua biblioteca da Steam, com os jogos da Família Steam, e a da Epic e da GOG. Ele cruza a **duração** de cada jogo (HowLongToBeat) com a **nota no Metacritic** e agrupa tudo por **estilo e mecânica**.
 
 O que o app mostra:
 

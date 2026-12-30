@@ -84,7 +84,7 @@ jobs:
           args: --config src-tauri/tauri.release.conf.json
           updaterJsonPreferNsis: true
           tagName: ${{ env.TAG }}
-          releaseName: Minha estante Steam ${{ env.TAG }}
+          releaseName: Minha Estante ${{ env.TAG }}
           releaseBody: |
             ${{ env.NOVIDADES }}
 

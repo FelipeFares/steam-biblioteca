@@ -2,6 +2,12 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 1.1.0
+
+### Melhorias
+
+- O app agora se chama **Minha Estante**, porque os seus jogos não são mais só da Steam. A atualização troca o nome do app e dos atalhos; seus status, notas e configurações continuam os mesmos.
+
 ## 1.0.0
 
 ### Melhorias
