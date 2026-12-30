@@ -5,6 +5,7 @@ mod erro;
 mod hltb;
 mod marks;
 mod owned;
+mod planilha;
 mod steam;
 
 use erro::why;
@@ -635,6 +636,19 @@ async fn export_marks(app: AppHandle, lock: State<'_, MarksLock>) -> Result<Opti
     Ok(Some(path))
 }
 
+/// Saves the games of the list to an Excel file the user picks. None when the user cancels.
+#[tauri::command]
+async fn export_sheet(app: AppHandle, linhas: Vec<planilha::Line>) -> Result<Option<PathBuf>, String> {
+    let bytes = planilha::build(&linhas)?;
+    let (y, m, d) = today();
+    let name = format!("minha-estante-{y:04}-{m:02}-{d:02}.xlsx");
+    let picked = file_dialog(&app).add_filter("Planilha do Excel", &["xlsx"]).set_file_name(name).blocking_save_file();
+    let Some(picked) = picked else { return Ok(None) };
+    let path = picked.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(&path, bytes).map_err(|e| format!("não consegui gravar {}: {}", path.display(), why(&e)))?;
+    Ok(Some(path))
+}
+
 #[derive(Serialize)]
 struct Imported {
     jogos: usize,
@@ -714,6 +728,7 @@ pub fn run() {
             choose_backup_dir,
             stop_backup,
             export_marks,
+            export_sheet,
             import_marks,
             check_update,
             install_update

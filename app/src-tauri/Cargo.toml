@@ -1,6 +1,6 @@
 [package]
 name = "estante-steam"
-version = "0.9.1"
+version = "0.10.0"
 description = "Explore sua biblioteca Steam cruzando duração, nota do Metacritic e estilo de jogo"
 edition = "2021"
 license = "MIT"
@@ -24,8 +24,10 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 open = "5"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
+rust_xlsxwriter = "0.107"
 
 [dev-dependencies]
+calamine = "0.41.0"
 tokio = { version = "1", features = ["time", "sync", "rt", "macros", "test-util"] }
 
 [target.'cfg(windows)'.dependencies]

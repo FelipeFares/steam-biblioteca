@@ -2,6 +2,16 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 0.10.0
+
+### Melhorias
+
+- **Exportar para planilha**, na lista completa: um arquivo do Excel com os jogos da lista, com os filtros e a ordem que estiverem na tela. Leva status, nota, datas, horas, durações, Metacritic, estilo e a página de cada jogo na Steam.
+
+### Correções
+
+- O menu do alto cabe numa linha também em janelas um pouco menores.
+
 ## 0.9.1
 
 ### Melhorias
