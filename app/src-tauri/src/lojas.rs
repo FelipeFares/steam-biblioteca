@@ -33,6 +33,29 @@ pub struct Game {
     pub abre: Option<String>,
 }
 
+impl Game {
+    /// The number that stands for it among the marks and times, which are kept by Steam's app id.
+    /// Always above the ones that Steam uses, and the same every time (FNV-1a).
+    pub fn number(&self) -> u32 {
+        let text = format!("{}:{}", self.loja, self.id);
+        text.bytes().fold(0x811c_9dc5_u32, |h, b| (h ^ u32::from(b)).wrapping_mul(0x0100_0193)) | 1 << 31
+    }
+
+    /// The same game as the search for its time reads it.
+    pub fn as_steam(&self) -> crate::steam::Game {
+        crate::steam::Game {
+            id: self.number(),
+            name: self.n.clone(),
+            tags: vec![],
+            mc: None,
+            steam_pct: None,
+            year: self.y,
+            played_min: 0,
+            last_played: None,
+        }
+    }
+}
+
 /// The games of each store as last read (lojas.json). They stay if the program is uninstalled.
 pub type Known = BTreeMap<String, Vec<Game>>;
 
@@ -314,6 +337,15 @@ mod tests {
         std::fs::write(cache.join("catalog-cache.json"), json!({ "items": items, "schemaVersion": 1 }).to_string()).unwrap();
         assert_eq!(names(), (vec!["Da outra conta".to_string(), "Jogo Um".to_string()], 0));
         std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
+    fn the_number_of_a_game_never_changes() {
+        let g = |loja: &str, id: &str| Game { loja: loja.into(), id: id.into(), ..Default::default() }.number();
+        // the user's marks are kept under these
+        assert_eq!((g("epic", "a1"), g("gog", "1207658924")), (3_656_451_692, 3_421_221_920));
+        assert_ne!(g("epic", "1"), g("gog", "1"));
+        assert!(g("gog", "2") > i32::MAX as u32);
     }
 
     const TABLES: &str = "CREATE TABLE LibraryReleases(id INTEGER PRIMARY KEY, userId, releaseKey);

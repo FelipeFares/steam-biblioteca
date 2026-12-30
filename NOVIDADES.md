@@ -2,6 +2,14 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 1.1.0
+
+### Melhorias
+
+- O app agora se chama **Minha Estante**, porque os seus jogos não são mais só da Steam. A atualização troca o nome do app e dos atalhos; seus status, notas e configurações continuam os mesmos.
+- **Uma lista só:** os jogos da Epic e da GOG agora aparecem na lista completa, junto com os da Steam, com um filtro por loja. O jogo que você tem em mais de uma aparece uma vez, como o da Steam, com o aviso "Também na Epic e na GOG".
+- Os jogos da Epic e da GOG também aceitam status, nota e data, contam nas estatísticas como zerados ou abandonados e vão para a planilha. O app busca a duração deles no HowLongToBeat: na primeira vez, isso pode levar uns 15 minutos.
+
 ## 1.0.0
 
 ### Melhorias

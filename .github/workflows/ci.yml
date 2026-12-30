@@ -47,4 +47,7 @@ jobs:
       - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
 
       - name: Compilar como na release
-        run: npx tauri build --no-bundle
+        run: npx tauri build
+
+      - name: Atualizar da versão com o nome antigo
+        run: ./scripts/testar-instalador.ps1

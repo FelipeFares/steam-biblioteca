@@ -1,6 +1,6 @@
-# Minha estante Steam
+# Minha Estante
 
-Um app para Windows, para explorar a sua biblioteca Steam inteira, incluindo os jogos da Família Steam. Ele cruza a **duração** de cada jogo (HowLongToBeat) com a **nota no Metacritic** e agrupa tudo por **estilo e mecânica**.
+Todos os seus jogos, de todas as lojas: um app para Windows, para explorar a sua biblioteca da Steam, com os jogos da Família Steam, e a da Epic e da GOG. Ele cruza a **duração** de cada jogo (HowLongToBeat) com a **nota no Metacritic** e agrupa tudo por **estilo e mecânica**.
 
 O que o app mostra:
 
@@ -13,7 +13,7 @@ O que o app mostra:
 - uma revisão rápida dos jogos que você já abriu, para dizer com um clique se zerou, largou ou ainda joga;
 - **Completar durações**: passa pelos jogos sem tempo de campanha, um por vez, já com os resultados do HowLongToBeat para escolher com um clique;
 - uma lista completa com filtros por estilo, mecânica, duração, nota, situação e como o jogo roda no Steam Deck (nota do ProtonDB), que dá para exportar para uma planilha do Excel;
-- **Outras lojas**: os seus jogos da Epic e da GOG, com um aviso nos que você também tem na Steam;
+- **Todas as lojas na mesma lista**: os jogos da Epic e da GOG aparecem junto com os da Steam, com filtro por loja. O que você tem em mais de uma aparece uma vez só, como o da Steam, com o aviso "Também na Epic e na GOG";
 - **Suas estatísticas**: zerados e abandonados ano a ano, horas, suas notas comparadas com as do Metacritic e os estilos que você mais larga.
 
 ## Baixar o app (Windows)
@@ -23,7 +23,7 @@ Em [Releases](https://github.com/FelipeFares/steam-biblioteca/releases), baixe o
 - Na primeira vez, ele lê a biblioteca do cliente Steam deste PC e busca a duração de cada jogo no HowLongToBeat, um por vez. Numa biblioteca de ~3.000 jogos, isso leva cerca de uma hora, mas a biblioteca já aparece no começo e as durações vão chegando aos poucos. Depois, ele se atualiza sozinho ao abrir e, com o app aberto, sempre que a Steam grava algo novo neste PC; só busca a duração dos jogos novos. Na primeira vez que a versão 0.6.3 abre, ela também tenta de novo, uma única vez, os jogos que as versões anteriores não acharam.
 - **Já tenho?** confere uma lista de jogos: selecione-os na loja da Steam (carrinho, lista de desejos ou busca), copie e aperte Ctrl+V no app, fora de um campo de texto. Links e nomes, um por linha, também valem. Para cada um, a resposta é "já está na biblioteca", "não encontrei" ou "não sei", que aparece em pacotes, DLCs e nomes só parecidos.
 - **Comprou um jogo e ele não apareceu?** A Steam pode demorar a gravar a compra no disco, e é de lá que o app lê. Feche a Steam por completo (menu Steam → Sair) e abra-a de novo. O alto da janela mostra de quando são os dados da Steam.
-- **Outras lojas** aparece quando o Epic Games Launcher ou o GOG Galaxy está instalado neste PC, com você conectado. Do GOG Galaxy, o app usa só os jogos da própria GOG. Se você desinstalar um deles, o app mantém a última lista que leu.
+- **Os jogos da Epic e da GOG** aparecem quando o Epic Games Launcher ou o GOG Galaxy está instalado neste PC, com você conectado. Eles aceitam status, nota, data e duração, e os zerados contam nas estatísticas, mas não têm estilo nem Metacritic: não entram no mapa, nos estilos e nas sugestões. Do GOG Galaxy, o app usa só os jogos da própria GOG. Se você desinstalar um deles, o app mantém a última lista que leu.
 - **Jogar na Steam** abre o jogo direto no cliente Steam.
 - Cada jogo pode ter um **status** (quero jogar, jogando, já joguei, zerei, abandonei, não me interessa), o lugar onde você jogou e uma nota de 0 a 10.
 - **Corrigir duração** troca um tempo errado ou ausente: você escolhe o jogo certo no HowLongToBeat ou digita as horas. Atualizar a biblioteca não desfaz a correção.

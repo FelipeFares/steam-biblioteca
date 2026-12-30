@@ -133,3 +133,9 @@ test('data digitada em dia/mês/ano', () => {
   assert.equal(p('29/02/2020'), '2020-02-29');
   for (const v of ['03/05', '03/05/20', '03/05/201', '31/02/2019', '29/02/2019', '05/13/2019', '03/01/2027', '01/01/1969', 'ontem', '3052019']) assert.equal(p(v), null, v);
 });
+
+test('um jogo de outra loja conta como zerado, mas não nas horas nem nos estilos', () => {
+  const r = globalThis.Numeros.stats([{ i: 3e9, n: 'Fora', s: null, p: 4, h: 10, lojas: [{}] }], new Map([[3e9, { status: 'zerei', nota: 8, quando: '2024-02-01' }]]));
+  assert.deepEqual([r.zerei, r.horas, r.campanha, r.notas.media, r.estilos, r.porEstilo], [1, 0, 10, 8, [], []]);
+  assert.deepEqual(r.anos, [{ ano: 2024, zerei: 1, abandonei: 0 }]);
+});

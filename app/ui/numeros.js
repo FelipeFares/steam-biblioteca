@@ -54,7 +54,8 @@
     let horas = 0, campanha = 0, semData = 0;
     for (const g of games) {
       const s = statusOf(g, marks), nota = PLAYED.has(s) ? marks.get(g.i).nota : null, e = style(g.s);
-      if (g.p > 0) { horas += g.p; e.p += g.p; e.n++; }
+      // the hours and the styles are only those of Steam: the other stores don't tell the style
+      if (g.p > 0 && !g.lojas) { horas += g.p; e.p += g.p; e.n++; }
       if (s in n) n[s]++;
       if (ENDED.has(s)) {
         e[s]++;
@@ -73,7 +74,7 @@
       }
     }
     const all = [...styles.values()];
-    const estilos = all.filter(e => e.zerei + e.abandonei)
+    const estilos = all.filter(e => e.s != null && e.zerei + e.abandonei)
       .map(({ s, zerei, abandonei }) => ({ s, zerei, abandonei }))
       .sort((a, b) => b.zerei + b.abandonei - a.zerei - a.abandonei || b.zerei - a.zerei);
     const rate = e => e.abandonei / (e.zerei + e.abandonei);
