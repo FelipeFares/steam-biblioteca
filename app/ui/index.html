@@ -1127,7 +1127,10 @@ async function marks(){
 const IDLE=10000,LOOK=15000;
 let touched=0;
 for(const t of ['pointerdown','keydown','wheel'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
-const inWindow=()=>!!document.querySelector('dialog[open]:not(#cfg)'),inUse=()=>inWindow()||Date.now()-touched<IDLE;
+// uma lista aberta ou uma data pela metade: redesenhar a tela desfaria isso, por mais que a pessoa demore
+const OPEN=CSS.supports('selector(select:open)')?'select:open':'';
+const midway=()=>{const f=document.activeElement;return !!(OPEN&&document.querySelector(OPEN))||!!f?.matches('[data-quando]')&&f.value!==f.defaultValue};
+const inWindow=()=>!!document.querySelector('dialog[open]:not(#cfg)'),inUse=()=>inWindow()||midway()||Date.now()-touched<IDLE;
 let waiting=null; // a biblioteca mais nova que ainda não apareceu
 async function bring(d,calm){
   waiting=d;E.steamTs=d.steam_ts;
