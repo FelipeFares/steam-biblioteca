@@ -146,6 +146,13 @@ label.quando{grid-column:1/-1;display:flex;flex-direction:row;gap:8px;white-spac
 .shead:hover{background:none}
 .picks{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px;margin-top:20px}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+/* a arte do jogo ao fundo: aparece mais no alto e fica escura atrás do texto */
+.card{position:relative;isolation:isolate;overflow:hidden;padding-top:120px}
+.fundo{position:absolute;inset:0;z-index:-1;background:linear-gradient(160deg,color-mix(in srgb,var(--c,#66c0f4) 45%,#0e1923),#0e1923)}
+.fundo img{width:100%;height:100%;object-fit:cover;object-position:50% 25%;display:block}
+.fundo::after{content:"";position:absolute;inset:0;background:linear-gradient(#0e19230d,#0e192326 64px,#0e1923c4 116px,#0e1923db)}
+.card :is(.meta,.mk,.tags span){color:#c3d2de}
+.card .mc{color:#0e1923}
 .card h3{font-size:22px}
 .card h3 a{color:var(--ink);text-decoration:none}
 .card h3 a:hover{color:var(--blue)}
@@ -491,11 +498,11 @@ function picks(same){
   const want=g=>stOf(g)==='quero'?0:1;
   if(!same)L=L.sort((a,b)=>want(a)-want(b)).slice(0,12);
   onPicks=L.map(g=>g.i);
-  $('#picks').innerHTML=L.length?L.map(g=>card(g)).join(''):`<p class="dim">${E.searching&&G.some(g=>g.b)?WAIT:'Nenhum jogo não jogado deste estilo combina com essa opção.'}</p>`;
+  paint($('#picks'),L.length?L.map(g=>card(g)).join(''):`<p class="dim">${E.searching&&G.some(g=>g.b)?WAIT:'Nenhum jogo não jogado deste estilo combina com essa opção.'}</p>`);
 }
 const kindYear=g=>`<div class="meta"><span><i class="sdot" style="background:${PAL[g.s]}"></i>${esc(S[g.s][1])}</span>${g.y?'<span>'+g.y+'</span>':''}</div>`;
 function card(g,why,top=''){
-  return `<article class="card">${kindYear(g)}
+  return `<article class="card"><span class="fundo" data-capa="${g.i}" data-fundo aria-hidden="true" style="--c:${PAL[g.s]}"></span>${kindYear(g)}
   <h3><a href="https://store.steampowered.com/app/${g.i}" target="_blank" rel="noopener">${esc(g.n)}</a></h3>${top}
   <div class="meta">${g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span>Steam ${g.st}% positivas</span>`:''}${g.h?`<span>${fmtH(g.h)} de campanha</span>`:''}${g.hf?`<span>${fmtH(g.hf)} para 100%</span>`:''}</div>
   <div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${why?.length?`<ul class="why">${why.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}${playBtn(g)}${markBox(g)}</article>`;
@@ -589,11 +596,7 @@ function list(){
   $('#sheet').hidden=!E.exportSheet;$('#sheet').disabled=!L.length;
   $('#pageinfo').textContent=`Página ${st.page+1} de ${pages}`;
   $('#prev').disabled=st.page===0;$('#next').disabled=st.page>=pages-1;
-  // as capas que já estão na tela passam para as linhas novas, sem piscar
-  const had=new Map([...$('#rows').querySelectorAll('[data-capa]')].map(x=>[x.dataset.capa,x]));
-  $('#rows').innerHTML=L.slice(st.page*PER,st.page*PER+PER).map(row).join('')||'<tr><td class="vazio" colspan="7">Nenhum jogo combina com esses filtros.</td></tr>';
-  for(const x of $('#rows').querySelectorAll('[data-capa]'))had.has(x.dataset.capa)&&x.replaceWith(had.get(x.dataset.capa));
-  coversIn($('#rows'),true);
+  paint($('#rows'),L.slice(st.page*PER,st.page*PER+PER).map(row).join('')||'<tr><td class="vazio" colspan="7">Nenhum jogo combina com esses filtros.</td></tr>',true);
 }
 
 // Suas estatísticas
@@ -721,22 +724,29 @@ $('#fixend').onclick=()=>$('#fix').close();
 $('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(comp){comp=null;hojePick();hojeDraw();$('#compgo').focus({preventScroll:true});return}if(g)document.querySelector(`${fixFrom} [data-f="${g.i}"]`)?.focus({preventScroll:true})});
 
 // Capas que a Steam já guardou neste PC. O lugar da imagem fica reservado, com as iniciais, até ela chegar.
-const covers=new Map(); // id -> endereço da imagem
+const covers=new Map(); // id, ou f+id para a arte de fundo -> endereço da imagem
 const taken=new WeakSet(); // as caixas que já têm a capa, ou estão à espera dela
 const coverBox=(id,name,style)=>`<span class="capa"${id?` data-capa="${id}"`:''} aria-hidden="true" style="--c:${PAL[style]||'#66c0f4'}">${esc((name.match(/[\p{L}\p{N}]+/gu)||[]).slice(0,2).map(w=>w[0].toUpperCase()).join(''))}</span>`;
 const none=new Set(); // sem capa neste PC da última vez
 // once: não procura de novo as que faltaram. A lista é refeita a cada letra da busca
 async function coversIn(box,once){
   for(const el of box.querySelectorAll('[data-capa]')){
-    const id=+el.dataset.capa;
+    const wide='fundo' in el.dataset,id=(wide?'f':'')+el.dataset.capa;
     if(taken.has(el)||!el.isConnected||once&&none.has(id))continue; // a lista pode ter mudado no meio
     taken.add(el);
-    if(!covers.has(id)){const src=await E.cover?.(id).catch(()=>'');if(src)covers.set(id,src);else none.add(id)}
+    if(!covers.has(id)){const src=await E.cover?.(+el.dataset.capa,wide).catch(()=>'');if(src)covers.set(id,src);else none.add(id)}
     if(!covers.has(id)||!el.isConnected){taken.delete(el);continue}
     const im=new Image();im.alt='';
-    im.onload=()=>{if(im.naturalWidth>im.naturalHeight)im.className='wide';el.replaceChildren(im)};
+    im.onload=()=>{if(!wide&&im.naturalWidth>im.naturalHeight)im.className='wide';el.replaceChildren(im)};
     im.src=covers.get(id);
   }
+}
+// Redesenha uma lista de jogos: as imagens que já estão na tela passam para o desenho novo, sem piscar
+function paint(box,html,once){
+  const had=new Map([...box.querySelectorAll('[data-capa]')].map(x=>[x.dataset.capa,x]));
+  box.innerHTML=html;
+  for(const x of box.querySelectorAll('[data-capa]'))had.has(x.dataset.capa)&&x.replaceWith(had.get(x.dataset.capa));
+  coversIn(box,once);
 }
 const storeLink=(id,name)=>`<a href="https://store.steampowered.com/app/${id}" target="_blank" rel="noopener">${esc(name)}</a>`;
 
@@ -758,7 +768,7 @@ function novosDraw(){
   if(html===onNew)return;
   onNew=html;$('#novosp').innerHTML=html;coversIn($('#novosp'));
 }
-E.newCovers=()=>{coversIn($('#novosp'));coversIn($('#rows'))};
+E.newCovers=()=>{for(const q of ['#novosp','#hojep','#quasep','#picks','#rows'])coversIn($(q))};
 $('#novosp').onclick=e=>{
   const b=e.target.closest('[data-novo]');if(!b)return;
   const g=G.find(x=>x.i===+b.dataset.novo),k=b.dataset.como;
@@ -869,7 +879,7 @@ function why({g,want,change}){
 function hojeDraw(){
   $('#hojet').innerHTML=TIMES.map(t=>`<button class="chip" type="button" data-t="${t[0]??''}" aria-pressed="${st.hojeMax===t[0]}">${t[1]}</button>`).join('');
   $('#hojes').value=st.hojeStyle;$('#hojen').checked=st.hojeNoScore;
-  $('#hojep').innerHTML=today.picks.map(x=>card(x.g,why(x))).join('');
+  paint($('#hojep'),today.picks.map(x=>card(x.g,why(x))).join(''));
   $('#hojemsg').textContent=today.picks.length?'':seen.size?'Você já viu todas as opções. Clique para recomeçar.':E.searching&&G.some(g=>g.b)?WAIT:'Nenhum jogo combina com essas escolhas. Tente mais tempo ou outro estilo.';
   $('#hojeo').textContent=!today.picks.length&&seen.size?'Recomeçar':'Outros três';
   $('#hojeo').disabled=!today.picks.length&&!seen.size;
@@ -898,11 +908,11 @@ function quaseDraw(){
   show=show.map((x,at)=>({...x,at}));
   onAlmost=new Map(show.map(x=>[x.g.i,x]));
   const now=new Date();
-  $('#quasep').innerHTML=show.map(x=>{
+  paint($('#quasep'),show.map(x=>{
     const pct=Math.round(x.done*100);
     return card(x.g,[x.left?`Faltam cerca de ${fmtH(x.left)}`:'Já passou da duração típica: deve faltar pouco',Escolha.idle(x.g.u,now)].filter(Boolean),
       `<div class="falta" role="img" aria-label="${pct}% da campanha"><i style="width:${pct}%"></i></div><div class="meta">${pct}% · você jogou ${fmtH(x.g.p)}</div>`)}).join('')
-    ||`<p class="dim">${E.searching&&G.some(g=>g.b)?WAIT:st.style>=0?'Nenhum jogo começado deste estilo está nesse ponto.':'Nenhum jogo começado está nesse ponto. Quem você marcar como “Jogando” também aparece aqui.'}</p>`;
+    ||`<p class="dim">${E.searching&&G.some(g=>g.b)?WAIT:st.style>=0?'Nenhum jogo começado deste estilo está nesse ponto.':'Nenhum jogo começado está nesse ponto. Quem você marcar como “Jogando” também aparece aqui.'}</p>`);
   $('#quasem').hidden=L.length<=QMAX;
   $('#quasem').textContent=allAlmost?'Mostrar menos':`Mostrar todos os ${L.length.toLocaleString('pt-BR')}`;
 }
@@ -1030,7 +1040,7 @@ E.saveTime=(id,time)=>invoke('set_time',{id,time});
 E.searchTimes=name=>invoke('search_times',{name});
 E.timeOf=name=>invoke('time_of',{name});
 E.checkOwned=itens=>invoke('check_owned',{itens});
-E.cover=async id=>{const b=await invoke('cover',{id});return b.byteLength?URL.createObjectURL(new Blob([b])):''};
+E.cover=async(id,wide)=>{const b=await invoke('cover',{id,wide});return b.byteLength?URL.createObjectURL(new Blob([b])):''};
 async function proton(){
   const t=await invoke('get_proton').catch(e=>{console.warn(e);return null});
   if(!t)return;

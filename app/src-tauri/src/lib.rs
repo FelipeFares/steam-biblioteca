@@ -411,8 +411,8 @@ async fn check_owned(app: AppHandle, itens: Vec<owned::Asked>) -> Result<Vec<own
 
 /// The picture of a game that Steam keeps on this PC; empty when there is none.
 #[tauri::command]
-async fn cover(app: AppHandle, id: u32) -> Result<tauri::ipc::Response, String> {
-    let file = steam::cover(&steam_dir(&app)?, id);
+async fn cover(app: AppHandle, id: u32, wide: bool) -> Result<tauri::ipc::Response, String> {
+    let file = steam::cover(&steam_dir(&app)?, id, wide);
     Ok(tauri::ipc::Response::new(file.and_then(|p| std::fs::read(p).ok()).unwrap_or_default()))
 }
 
