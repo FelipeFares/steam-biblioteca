@@ -494,7 +494,7 @@ pub fn ymd(ts: i64) -> (i32, u32, u32) {
     ((if m <= 2 { y + 1 } else { y }) as i32, m as u32, d as u32)
 }
 
-fn year_of(ts: i64) -> i32 {
+pub fn year_of(ts: i64) -> i32 {
     ymd(ts).0
 }
 
@@ -619,8 +619,9 @@ pub fn stamp(steam: &Path) -> String {
 }
 
 /// The picture that Steam keeps of a game: the portrait cover or, without one, the wide one.
+/// `wide`: the art without the name of the game first, for behind a text.
 /// It is in the game's own folder, or one level down in a folder named after a hash.
-pub fn cover(steam: &Path, id: u32) -> Option<PathBuf> {
+pub fn cover(steam: &Path, id: u32, wide: bool) -> Option<PathBuf> {
     let list = |d: &Path| -> Vec<PathBuf> {
         let mut v: Vec<_> = std::fs::read_dir(d).into_iter().flatten().filter_map(|e| Some(e.ok()?.path())).collect();
         v.sort();
@@ -629,7 +630,9 @@ pub fn cover(steam: &Path, id: u32) -> Option<PathBuf> {
     let mut files = list(&steam.join(SHOWN).join(id.to_string()));
     let inner: Vec<_> = files.iter().filter(|p| p.is_dir()).flat_map(|p| list(p)).collect();
     files.extend(inner);
-    ["library_600x900", "library_capsule", "header"].iter().find_map(|kind| {
+    let kinds: &[&str] =
+        if wide { &["library_hero", "header", "library_600x900", "library_capsule"] } else { &["library_600x900", "library_capsule", "header"] };
+    kinds.iter().find_map(|kind| {
         files
             .iter()
             .find(|p| {
@@ -888,17 +891,25 @@ mod tests {
             "4/header.jpg",
             "4/library_hero.jpg",
             "5/logo.png",
+            "7/library_hero_blur.jpg",
+            "7/library_hero.jpg",
+            "7/header.jpg",
         ];
         for p in files {
             f.put(&format!("appcache/librarycache/{p}"), b"x");
         }
-        let found = |id| cover(&f.0, id).map(|p| p.strip_prefix(f.0.join("appcache/librarycache")).unwrap().to_path_buf());
+        let of = |id, wide| cover(&f.0, id, wide).map(|p| p.strip_prefix(f.0.join("appcache/librarycache")).unwrap().to_path_buf());
+        let found = |id| of(id, false);
         assert_eq!(found(1), Some(Path::new("1").join("library_600x900.jpg")));
         assert_eq!(found(2), Some(Path::new("2").join("3fa9c1").join("library_capsule.jpg")));
         assert_eq!(found(3), Some(Path::new("3").join("library_600x900_brazilian.jpg")));
         assert_eq!(found(4), Some(Path::new("4").join("header.jpg")));
         assert_eq!(found(5), None);
         assert_eq!(found(6), None);
+        assert_eq!(of(7, true), Some(Path::new("7").join("library_hero.jpg")));
+        assert_eq!(of(1, true), Some(Path::new("1").join("header.jpg")));
+        assert_eq!(of(3, true), Some(Path::new("3").join("library_600x900_brazilian.jpg")));
+        assert_eq!(of(5, true), None);
     }
 
     /// Reads the real library on this PC. Run with: cargo test -- --ignored
