@@ -186,6 +186,8 @@ input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);
 .jogo>div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center}
 .jogo>div>div{display:grid;gap:5px}
 .jogo a{color:var(--ink);font-weight:600;font-size:17px;line-height:1.25;text-decoration:none}
+.curta{overflow-wrap:anywhere}
+.curta:empty{margin:0;padding:0;min-height:0}
 .jogo .tambem{color:var(--gold);font-size:14px}
 .jogo .tambem .link{color:inherit;font-size:inherit}
 .jogo .proton a{font-weight:400;font-size:14px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
@@ -345,8 +347,8 @@ footer p{max-width:80ch}
     <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="quando">Zerados ou abandonados por último</option><option value="d">Adicionados recentemente</option><option value="y">Lançados recentemente</option><option value="n">Nome</option></select></label>
   </div>
   <div class="bar2"><span id="count"></span><span class="tools" style="margin:0"><button class="btn" id="reset" type="button">Limpar filtros</button><button class="btn" id="sheet" type="button" hidden title="Um arquivo do Excel com os jogos desta lista, com os filtros e a ordem de agora">Exportar para planilha</button></span></div>
-  <p class="appmsg" id="lmsg" role="status" style="overflow-wrap:anywhere"></p>
-  <p class="appmsg" id="sheetmsg" role="status" style="overflow-wrap:anywhere"></p>
+  <p class="appmsg curta" id="lmsg" role="status"></p>
+  <p class="appmsg curta" id="sheetmsg" role="status"></p>
   <table class="games"><thead><tr><th>Jogo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th><th class="seu">Seu status</th><th><span class="sr">Ações</span></th></tr></thead><tbody id="rows"></tbody></table>
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
 </div></section>
@@ -393,6 +395,7 @@ const SNAME=Object.fromEntries(STATUS);
 const PLAYED=Escolha.PLAYED;
 const stOf=g=>Escolha.statusOf(g,M);
 const pl=g=>Escolha.played(g,M);
+const unsure=g=>!pl(g)&&!!g.lojas?.every(x=>x.loja==='epic'); // a Epic não diz quanto se jogou
 const open=g=>Escolha.candidate(g,M); // still to be played
 const skip=g=>stOf(g)==='ignorar';
 const F=E.times=new Map(); // id -> {nome, h, hp, hf} corrigidos
@@ -415,7 +418,7 @@ function pass(g){
   if(st.min===-1){if(g.mc)return false}else if(st.min&&!(g.mc>=st.min))return false;
   if(st.deck&&Proton.group(E.proton.get(g.i))!==st.deck)return false;
   if(st.played&&!keptL.has(g.i)){
-    if(st.played==='0'&&(pl(g)||skip(g)))return false;
+    if(st.played==='0'&&(pl(g)||skip(g)||unsure(g)))return false;
     if(st.played==='1'&&!pl(g))return false;
     if(st.played==='semdata'&&!(Numeros.ENDED.has(stOf(g))&&!M.get(g.i).quando))return false;
     if(st.played.startsWith('s:')&&stOf(g)!==st.played.slice(2))return false;
@@ -427,7 +430,7 @@ function kpis(){
   const G=every();
   const both=G.filter(g=>g.mc&&g.h);
   const gems=both.filter(g=>g.mc>=85&&g.h<=12);
-  const unpl=G.filter(g=>!pl(g)).length;
+  const unpl=G.filter(g=>!pl(g)&&!unsure(g)).length;
   const tot=G.reduce((a,g)=>a+(g.h&&open(g)?g.h:0),0);
   const left=E.searching?G.filter(g=>g.b).length:0; // ainda sem procurar no HowLongToBeat
   $('#headline').textContent=left&&!gems.length?'Buscando a duração dos seus jogos…':`${gems.length} jogos excelentes da sua biblioteca terminam em menos de 12 horas`;
@@ -584,11 +587,11 @@ function sameFocus(redraw){
   if(q)document.querySelector(q)?.focus({preventScroll:true});
 }
 const protonLink=g=>{const t=!g.lojas&&Proton.name(E.proton.get(g.i));return t?`<div class="proton"><a href="https://www.protondb.com/app/${g.i}" target="_blank" rel="noopener">ProtonDB: ${t}</a></div>`:''};
-const alsoIn=g=>{const L=also.get(g.i);return L?`<div class="tambem">Também ${L.map(x=>`na <button class="link" type="button" data-loja="${esc(x.loja)}" data-id="${esc(x.id)}" title="Abrir na ${Lojas.NAMES[x.loja]}">${Lojas.NAMES[x.loja]}</button>${Lojas.sameName(x.n,g.n)?'':` (${esc(x.n)})`}`).join(', ').replace(/, (na <button(?:(?!, na <button).)*)$/,' e $1')}</div>`:''};
+const alsoIn=g=>{const L=Lojas.onePerStore(also.get(g.i),g.n);return L.length?`<div class="tambem">Também ${L.map(x=>`na <button class="link" type="button" data-loja="${esc(x.loja)}" data-id="${esc(x.id)}" title="Abrir na ${Lojas.NAMES[x.loja]}">${Lojas.NAMES[x.loja]}</button>${Lojas.sameName(x.n,g.n)?'':` (${esc(x.n)})`}`).join(', ').replace(/, (na <button(?:(?!, na <button).)*)$/,' e $1')}</div>`:''};
 const playBtn=g=>g.lojas?g.lojas.map(x=>`<button class="play" type="button" data-loja="${esc(x.loja)}" data-id="${esc(x.id)}" aria-label="Abrir ${esc(g.n)} na ${Lojas.NAMES[x.loja]}">Abrir na ${Lojas.NAMES[x.loja]}</button>`).join(''):E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
 function row(g){
   const score=g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:g.nota?`<span class="dim">GOG ${g.nota}</span>`:'—';
-  const time=g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):'<span class="dim">nunca</span>';
+  const time=g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):unsure(g)?'—':'<span class="dim">nunca</span>';
   return `<tr><td class="jogo"><div>${coverBox(g.lojas?0:g.i,g.n,g.s)}<div>${g.lojas?`<b>${esc(g.n)}</b><div class="meta"><span>${Lojas.list(Lojas.of(g,also))}</span>${g.y?`<span>${g.y}</span>`:''}</div>`:storeLink(g.i,g.n)+kindYear(g)}${alsoIn(g)}<div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${protonLink(g)}</div></div></td>
     <td class="n" data-l="Metacritic">${score}</td><td class="n" data-l="Campanha">${g.h?fmtH(g.h):E.searching&&g.b?'<span class="dim">buscando…</span>':g.mp?'<span class="dim">online</span>':'—'}</td><td class="n" data-l="Completo">${g.hf?fmtH(g.hf):'—'}</td><td class="n onde" data-l="Você jogou">${time}</td>
     <td class="seu"><div>${statusBox(g)}</div></td><td class="acao"><div>${playBtn(g)}${fixBtn(g)}</div></td></tr>`;

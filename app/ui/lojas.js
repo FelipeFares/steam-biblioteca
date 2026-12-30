@@ -40,6 +40,12 @@
   // Another edition, or another name, is worth telling
   const sameName = (a, b) => key(a) === key(b);
 
+  // A store may have the game twice, in two editions: the one with the very name speaks for it
+  function onePerStore(games, name) {
+    const L = [...(games || [])].sort((a, b) => sameName(b.n, name) - sameName(a.n, name));
+    return L.filter((g, k) => L.findIndex(x => x.loja === g.loja) === k).sort((a, b) => a.loja.localeCompare(b.loja));
+  }
+
   // "Epic", "Epic e GOG", "Steam, Epic e GOG"
   const join3 = L => L.join(', ').replace(/, ([^,]*)$/, ' e $1');
   const list = stores => join3([...new Set(stores || [])].map(s => NAMES[s] || s).sort((a, b) => (b === 'Steam') - (a === 'Steam') || a.localeCompare(b)));
@@ -52,5 +58,5 @@
     return null;
   }
 
-  root.Lojas = { NAMES, join, of, inStore, sameName, plain, list, verdict };
+  root.Lojas = { NAMES, join, of, inStore, sameName, onePerStore, plain, list, verdict };
 })(typeof window === 'undefined' ? globalThis : window);

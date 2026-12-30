@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../ui/lojas.js');
-const { join, of, inStore, list, verdict } = globalThis.Lojas;
+const { join, of, onePerStore, inStore, list, verdict } = globalThis.Lojas;
 
 const games = [
   { loja: 'epic', id: 'a', i: 11, n: 'Repetido: Deluxe', na_steam: 7, p: 0 },
@@ -34,4 +34,10 @@ test('"Já tenho?" conta com as outras lojas', () => {
   assert.deepEqual(verdict({ r: 'nao', edicoes: ['gog'] }), { as: 'talvez', say: '≈ Você tem outra edição na GOG' });
   // the library of Steam already answers
   for (const x of [{ r: 'tem', lojas: ['epic'] }, { r: 'edicao', edicoes: ['epic'] }, { r: 'nao' }]) assert.equal(verdict(x), null);
+});
+
+test('a loja que tem duas edições do jogo é dita uma vez', () => {
+  const g = (loja, n) => ({ loja, n }), names = L => onePerStore(L, 'Jogo').map(x => `${x.loja}: ${x.n}`);
+  assert.deepEqual(names([g('gog', 'Jogo Deluxe'), g('epic', 'Jogo II'), g('gog', 'JOGO')]), ['epic: Jogo II', 'gog: JOGO']);
+  assert.deepEqual(names(undefined), []);
 });
