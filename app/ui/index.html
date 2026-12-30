@@ -394,7 +394,9 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const PAL=['#ff6b4a','#f28c28','#ffd166','#c9e265','#66d17a','#2ec4b6','#4cc9f0','#66c0f4','#4895ef','#7b8cff','#b28dff','#e07be0','#ff7aa8','#d4a373','#a3b18a','#90e0ef','#ffb4a2','#e9c46a','#8ecae6','#cdb4db','#b8c0ff'];
 const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace('.',','):Math.round(h))+' h';
 const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
-const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',sort:'mc',page:0,pick:'curtos',lstyle:-1,quase:'falta'};
+// Os filtros da lista completa, que valem só para ela. `style`, do mapa e dos estilos, vale para o app inteiro
+const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',loja:'',page:0};
+const st={...NOFILTER,novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,sort:'mc',pick:'curtos',quase:'falta'};
 let S=[],G=[],pts=[];
 let X=[],also=new Map(); // os jogos que só a Epic e a GOG têm; e, dos da Steam, quais elas também têm
 const every=()=>X.length?[...G,...X]:G,byId=id=>G.find(g=>g.i===id)||X.find(g=>g.i===id);
@@ -410,8 +412,6 @@ const unsure=g=>!pl(g)&&!!g.lojas?.every(x=>x.loja==='epic'); // a Epic não diz
 const open=g=>Escolha.candidate(g,M); // still to be played
 const skip=g=>stOf(g)==='ignorar';
 const F=E.times=new Map(); // id -> {nome, h, hp, hf} corrigidos
-// Os filtros da lista completa, que valem só para ela. `style`, do mapa e dos estilos, vale para o app inteiro
-const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',loja:'',page:0};
 // just changed here: they stay on screen, in the suggestions and in the list, until the filters of each change
 const kept=new Set(),keptL=new Set();
 const keep=id=>{kept.add(id);keptL.add(id)};
