@@ -95,15 +95,15 @@ pub struct Row {
     mc: Option<i64>,
     st: Option<i64>,
     y: Option<i32>,
-    h: Option<f64>,
-    hp: Option<f64>,
-    hf: Option<f64>,
+    pub(crate) h: Option<f64>,
+    pub(crate) hp: Option<f64>,
+    pub(crate) hf: Option<f64>,
     /// the HowLongToBeat game the times came from
-    hn: Option<String>,
+    pub(crate) hn: Option<String>,
     mp: u8,
     /// 1 when HowLongToBeat has it as a multiplayer game (`mp` comes from Steam's tags)
     #[serde(skip_serializing_if = "Option::is_none")]
-    mu: Option<u8>,
+    pub(crate) mu: Option<u8>,
     p: f64,
     /// when it was last played (Unix time)
     #[serde(skip_serializing_if = "Option::is_none")]

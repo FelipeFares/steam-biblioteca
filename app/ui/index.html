@@ -65,12 +65,7 @@ dialog::backdrop{background:#060b10cc}
 #revbtns .hint{background:var(--blue);color:#06202f;border-color:var(--blue)}
 .novosp{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px;margin-top:16px}
 .novo{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
-.outras{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px}
-.outras li{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
-.outras li>div{min-width:0;overflow-wrap:anywhere}
-.outras b{font-weight:600}
-.outras .tem{color:var(--gold);font-size:14px;margin:2px 0 0}
-.outras .btn{flex:none}
+
 .bar2 h2,.bar2 h3{color:var(--ink);margin:0}
 .novo h3{font-size:22px}
 .novo h3 a{color:var(--ink);text-decoration:none}
@@ -191,6 +186,8 @@ input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);
 .jogo>div{display:grid;grid-template-columns:56px minmax(0,1fr);gap:14px;align-items:center}
 .jogo>div>div{display:grid;gap:5px}
 .jogo a{color:var(--ink);font-weight:600;font-size:17px;line-height:1.25;text-decoration:none}
+.jogo .tambem{color:var(--gold);font-size:14px}
+.jogo .tambem .link{color:inherit;font-size:inherit}
 .jogo .proton a{font-weight:400;font-size:14px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
 .jogo a:hover,.jogo .proton a:hover{color:var(--blue)}
 .jogo .capa{font-size:18px}
@@ -223,7 +220,7 @@ footer p{max-width:80ch}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha Estante <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#quase">Quase lá</a><a href="#lista">Lista</a><a href="#lojas" id="lojasnav" hidden>Lojas</a><a href="#numeros">Estatísticas</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
+<nav><div class="wrap"><b>Minha Estante <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#quase">Quase lá</a><a href="#lista">Lista</a><a href="#numeros">Estatísticas</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
 
 <section class="band" id="novos" style="background:#0b141c" aria-labelledby="novost" hidden><div class="wrap">
   <div class="bar2" style="margin:0"><h2 id="novost">Novos na estante</h2><button class="btn" id="novosoff" type="button">Dispensar</button></div>
@@ -338,6 +335,7 @@ footer p{max-width:80ch}
   <h2>Lista completa</h2>
   <div class="filters">
     <label>Buscar<input id="q" type="search" placeholder="Nome do jogo"></label>
+    <label id="lojaf" hidden>Loja<select id="fl"><option value="">Todas</option><option value="steam">Steam</option><option value="epic">Epic</option><option value="gog">GOG</option><option value="fora">Só os que não tenho na Steam</option><option value="mais">Em mais de uma loja</option></select></label>
     <label>Estilo<select id="fs"></select></label>
     <label>Mecânica<select id="fm"></select></label>
     <label>Duração<select id="fh"><option value="">Qualquer</option><option value="0-5">Até 5 h</option><option value="5-15">5 a 15 h</option><option value="15-40">15 a 40 h</option><option value="40-9999">Mais de 40 h</option><option value="none">Sem dado de duração</option><option value="fixed">Corrigida por mim</option></select></label>
@@ -347,28 +345,15 @@ footer p{max-width:80ch}
     <label>Ordenar por<select id="fo"><option value="mc">Nota Metacritic</option><option value="val">Melhor nota por hora</option><option value="h">Mais curtos</option><option value="hd">Mais longos</option><option value="p">Mais jogados por mim</option><option value="nota">Minha nota</option><option value="quando">Zerados ou abandonados por último</option><option value="d">Adicionados recentemente</option><option value="y">Lançados recentemente</option><option value="n">Nome</option></select></label>
   </div>
   <div class="bar2"><span id="count"></span><span class="tools" style="margin:0"><button class="btn" id="reset" type="button">Limpar filtros</button><button class="btn" id="sheet" type="button" hidden title="Um arquivo do Excel com os jogos desta lista, com os filtros e a ordem de agora">Exportar para planilha</button></span></div>
+  <p class="appmsg" id="lmsg" role="status" style="overflow-wrap:anywhere"></p>
   <p class="appmsg" id="sheetmsg" role="status" style="overflow-wrap:anywhere"></p>
   <table class="games"><thead><tr><th>Jogo</th><th class="n">Metacritic</th><th class="n">Campanha</th><th class="n">Completo</th><th class="n">Você jogou</th><th class="seu">Seu status</th><th><span class="sr">Ações</span></th></tr></thead><tbody id="rows"></tbody></table>
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
 </div></section>
 
-<section class="band" id="lojas" aria-labelledby="lojast" hidden><div class="wrap">
-  <h2 id="lojast">Outras lojas</h2>
-  <p class="lead">Seus jogos da Epic e da GOG, lidos do que o Epic Games Launcher e o GOG Galaxy guardam neste PC, com um aviso nos que você também tem na Steam. Eles não entram nas sugestões nem nas estatísticas.</p>
-  <div class="filters">
-    <label>Buscar<input id="lq" type="search" placeholder="Nome do jogo"></label>
-    <label>Loja<select id="ll"><option value="">Todas</option><option value="epic">Epic</option><option value="gog">GOG</option></select></label>
-    <label>Na Steam<select id="ls"><option value="">Todos</option><option value="nova">Só os que não tenho na Steam</option><option value="tem">Só os repetidos</option></select></label>
-  </div>
-  <div class="bar2"><span id="lcount"></span></div>
-  <p class="appmsg" id="lmsg" role="status" style="overflow-wrap:anywhere"></p>
-  <ul class="outras" id="lrows"></ul>
-  <div class="bar2"><button class="btn" id="lprev" type="button">Anterior</button><span id="lpage"></span><button class="btn" id="lnext" type="button">Próxima</button></div>
-</div></section>
-
 <section class="band" id="numeros" style="background:#0b141c"><div class="wrap">
   <h2>Suas estatísticas</h2>
-  <p class="lead">Contas feitas com seus status, suas notas e as horas que a Steam registrou. Quanto mais jogos você marcar, mais elas dizem.</p>
+  <p class="lead">Contas feitas com seus status e suas notas, nas três lojas, e com as horas que a Steam registrou. Quanto mais jogos você marcar, mais elas dizem.</p>
   <div class="kpis" id="numk"></div>
   <div class="nums">
     <div class="num all" id="numcrit"></div>
@@ -380,7 +365,7 @@ footer p{max-width:80ch}
 </div></section>
 
 <footer class="band"><div class="wrap">
-  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada, e “Corrigir duração” resolve. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span><span id="updsteam"></span>.</p>
+  <p>Biblioteca lida do cliente Steam deste computador pelo app (licenças próprias e da Família Steam), sem demos, servidores de teste e trilhas sonoras. Os jogos da Epic e da GOG vêm do Epic Games Launcher e do GOG Galaxy; eles não têm estilo nem Metacritic, e por isso não entram no mapa, nos estilos e nas sugestões. Notas do Metacritic, tags e horas jogadas vêm dos dados da Steam; tempos de “campanha” (história principal) e “completo” (100%) vêm do HowLongToBeat, casados pelo nome — alguns jogos podem ter sido casados com a versão errada, e “Corrigir duração” resolve. Jogos só multiplayer geralmente não têm tempo de campanha. Atualizado em <span id="upd"></span><span id="updsteam"></span>.</p>
 </div></footer>
 
 <script src="escolha.js"></script>
@@ -398,6 +383,8 @@ const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace(
 const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
 const st={novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',sort:'mc',page:0,pick:'curtos',lstyle:-1,quase:'falta'};
 let S=[],G=[],pts=[];
+let X=[],also=new Map(); // os jogos que só a Epic e a GOG têm; e, dos da Steam, quais elas também têm
+const every=()=>X.length?[...G,...X]:G,byId=id=>G.find(g=>g.i===id)||X.find(g=>g.i===id);
 const E=window.estante={canPlay:false,play:null};
 E.proton=new Map(); // id -> nota do ProtonDB
 const M=E.marks=new Map(); // id -> {status, onde, nota, quando}
@@ -410,7 +397,7 @@ const open=g=>Escolha.candidate(g,M); // still to be played
 const skip=g=>stOf(g)==='ignorar';
 const F=E.times=new Map(); // id -> {nome, h, hp, hf} corrigidos
 // Os filtros da lista completa, que valem só para ela. `style`, do mapa e dos estilos, vale para o app inteiro
-const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',page:0};
+const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',loja:'',page:0};
 // just changed here: they stay on screen, in the suggestions and in the list, until the filters of each change
 const kept=new Set(),keptL=new Set();
 const keep=id=>{kept.add(id);keptL.add(id)};
@@ -422,7 +409,8 @@ const inStyle=g=>st.style<0||g.s===st.style;
 function pass(g){
   if(st.lstyle>=0&&g.s!==st.lstyle)return false;
   if(st.mech&&!g.m.includes(st.mech)&&!g.w.includes(st.mech))return false;
-  if(st.q&&!g.n.toLowerCase().includes(st.q.toLowerCase()))return false;
+  if(st.q){const q=Lojas.plain(st.q).trim();if(![g,...(g.lojas||also.get(g.i)||[])].some(x=>Lojas.plain(x.n).includes(q)))return false}
+  if(!Lojas.inStore(g,also,st.loja))return false;
   if(st.hr==='none'){if(g.h&&!keptL.has(g.i))return false}else if(st.hr==='fixed'){if(!F.has(g.i)&&!keptL.has(g.i))return false}else if(st.hr){const[a,b]=st.hr.split('-').map(Number);if(!g.h||g.h<a||g.h>=b)return false}
   if(st.min===-1){if(g.mc)return false}else if(st.min&&!(g.mc>=st.min))return false;
   if(st.deck&&Proton.group(E.proton.get(g.i))!==st.deck)return false;
@@ -436,6 +424,7 @@ function pass(g){
 }
 
 function kpis(){
+  const G=every();
   const both=G.filter(g=>g.mc&&g.h);
   const gems=both.filter(g=>g.mc>=85&&g.h<=12);
   const unpl=G.filter(g=>!pl(g)).length;
@@ -539,7 +528,7 @@ function statusBox(g){
   const m=M.get(g.i)||{},id=g.i,n=esc(g.n);
   let h=`<select data-k="status" data-g="${id}" aria-label="Status de ${n}">${opts([['','Sem status'],...STATUS],m.status||'')}</select>`;
   if(PLAYED.has(m.status)){
-    const w=[['','Na Steam'],...WHERE.map(x=>[x,x])];if(m.onde&&!WHERE.includes(m.onde))w.push([m.onde,m.onde]);
+    const w=[['','Na '+(g.lojas?Lojas.list(Lojas.of(g,also)).replace(' e ',' ou na '):'Steam')],...WHERE.map(x=>[x,x])];if(m.onde&&!WHERE.includes(m.onde))w.push([m.onde,m.onde]);
     h+=`<select data-k="onde" data-g="${id}" aria-label="Onde jogou ${n}">${opts(w,m.onde||'')}</select><select data-k="nota" data-g="${id}" aria-label="Sua nota para ${n}">${opts(NOTAS,m.nota??'')}</select>`;
   }
   if(Numeros.ENDED.has(m.status))h+=`<label class="quando">${m.status==='zerei'?'Zerei em':'Larguei em'}<input data-quando="${id}" inputmode="numeric" autocomplete="off" maxlength="10" placeholder="dd/mm/aaaa" value="${m.quando?brDay(m.quando):''}" aria-label="Quando você ${m.status==='zerei'?'zerou':'largou'} ${n}, em dia, mês e ano"></label>`;
@@ -548,11 +537,11 @@ function statusBox(g){
 const fixBtn=g=>`<button class="link" type="button" data-f="${g.i}" aria-label="Corrigir a duração de ${esc(g.n)}">Corrigir duração</button>`;
 const markBox=g=>`<div class="mk">${statusBox(g)}${fixBtn(g)}</div>`;
 function change(id,k,v){
-  const g=G.find(x=>x.i===id),old=M.get(id),m={...(old||{})};
+  const g=byId(id),old=M.get(id),m={...(old||{})};
   if(k==='status'){
     m.status=v;
     // a finished game without Steam hours was played somewhere else
-    if(['joguei','zerei','abandonei'].includes(v)&&!m.onde&&!(g&&g.p>0)&&!(old&&PLAYED.has(old.status)))m.onde=WHERE[0];
+    if(['joguei','zerei','abandonei'].includes(v)&&!m.onde&&!(g&&g.p>0)&&!g?.lojas&&!(old&&PLAYED.has(old.status)))m.onde=WHERE[0];
     m.quando=Numeros.dateFor(g||{},{...old,onde:m.onde},v,isoToday());
   }else if(k==='onde'){m.onde=v||null;m.quando=Numeros.placeDate(g||{},m,m.onde)}
   else m.nota=v===''?null:+v;
@@ -594,12 +583,13 @@ function sameFocus(redraw){
   redraw();
   if(q)document.querySelector(q)?.focus({preventScroll:true});
 }
-const protonLink=g=>{const t=Proton.name(E.proton.get(g.i));return t?`<div class="proton"><a href="https://www.protondb.com/app/${g.i}" target="_blank" rel="noopener">ProtonDB: ${t}</a></div>`:''};
-const playBtn=g=>E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
+const protonLink=g=>{const t=!g.lojas&&Proton.name(E.proton.get(g.i));return t?`<div class="proton"><a href="https://www.protondb.com/app/${g.i}" target="_blank" rel="noopener">ProtonDB: ${t}</a></div>`:''};
+const alsoIn=g=>{const L=also.get(g.i);return L?`<div class="tambem">Também ${L.map(x=>`na <button class="link" type="button" data-loja="${esc(x.loja)}" data-id="${esc(x.id)}" title="Abrir na ${Lojas.NAMES[x.loja]}">${Lojas.NAMES[x.loja]}</button>${Lojas.sameName(x.n,g.n)?'':` (${esc(x.n)})`}`).join(', ').replace(/, (na <button(?:(?!, na <button).)*)$/,' e $1')}</div>`:''};
+const playBtn=g=>g.lojas?g.lojas.map(x=>`<button class="play" type="button" data-loja="${esc(x.loja)}" data-id="${esc(x.id)}" aria-label="Abrir ${esc(g.n)} na ${Lojas.NAMES[x.loja]}">Abrir na ${Lojas.NAMES[x.loja]}</button>`).join(''):E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
 function row(g){
-  const score=g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:'—';
+  const score=g.mc?`<span class="mc" style="background:${mcCol(g.mc)}">${g.mc}</span>`:g.st?`<span class="dim">Steam ${g.st}%</span>`:g.nota?`<span class="dim">GOG ${g.nota}</span>`:'—';
   const time=g.p?fmtH(g.p):pl(g)?esc(M.get(g.i).onde||'Sem horas'):'<span class="dim">nunca</span>';
-  return `<tr><td class="jogo"><div>${coverBox(g.i,g.n,g.s)}<div>${storeLink(g.i,g.n)}${kindYear(g)}<div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${protonLink(g)}</div></div></td>
+  return `<tr><td class="jogo"><div>${coverBox(g.lojas?0:g.i,g.n,g.s)}<div>${g.lojas?`<b>${esc(g.n)}</b><div class="meta"><span>${Lojas.list(Lojas.of(g,also))}</span>${g.y?`<span>${g.y}</span>`:''}</div>`:storeLink(g.i,g.n)+kindYear(g)}${alsoIn(g)}<div class="tags">${g.m.slice(0,4).concat(g.w.slice(0,2)).map(t=>'<span>'+esc(t)+'</span>').join('')}</div>${protonLink(g)}</div></div></td>
     <td class="n" data-l="Metacritic">${score}</td><td class="n" data-l="Campanha">${g.h?fmtH(g.h):E.searching&&g.b?'<span class="dim">buscando…</span>':g.mp?'<span class="dim">online</span>':'—'}</td><td class="n" data-l="Completo">${g.hf?fmtH(g.hf):'—'}</td><td class="n onde" data-l="Você jogou">${time}</td>
     <td class="seu"><div>${statusBox(g)}</div></td><td class="acao"><div>${playBtn(g)}${fixBtn(g)}</div></td></tr>`;
 }
@@ -608,7 +598,7 @@ function listed(){
   const ended=g=>Numeros.ENDED.has(stOf(g))&&M.get(g.i).quando||'';
   const val=g=>g.mc&&g.h?g.mc/Math.log2(g.h+2):-1;
   const S2={mc:(a,b)=>(b.mc||0)-(a.mc||0)||(b.st||0)-(a.st||0),val:(a,b)=>val(b)-val(a),h:(a,b)=>(a.h||1e9)-(b.h||1e9),hd:(a,b)=>(b.h||0)-(a.h||0),p:(a,b)=>b.p-a.p,d:(a,b)=>(b.d||0)-(a.d||0)||(b.mc||0)-(a.mc||0),quando:(a,b)=>ended(b).localeCompare(ended(a))||(b.mc||0)-(a.mc||0),nota:(a,b)=>(M.get(b.i)?.nota??-1)-(M.get(a.i)?.nota??-1)||(b.mc||0)-(a.mc||0),y:(a,b)=>(b.y||0)-(a.y||0),n:(a,b)=>a.n.localeCompare(b.n,'pt')};
-  return G.filter(g=>pass(g)).sort(S2[st.sort]||S2.mc);
+  return every().filter(g=>pass(g)).sort(S2[st.sort]||S2.mc);
 }
 function list(){
   const L=listed();
@@ -620,28 +610,14 @@ function list(){
   paint($('#rows'),L.slice(st.page*PER,st.page*PER+PER).map(row).join('')||'<tr><td class="vazio" colspan="7">Nenhum jogo combina com esses filtros.</td></tr>',true);
 }
 
-// Outras lojas
-const LP=60;
-let others=[];
-const lf={q:'',loja:'',so:'',page:0};
-function lojasDraw(){
-  const L=Lojas.filter(others,lf),pages=Math.max(1,Math.ceil(L.length/LP));lf.page=Math.min(lf.page,pages-1);
-  $('#lcount').textContent=many(L.length,'jogo','jogos')+(lf.so?'':` · ${br(L.filter(g=>g.na_steam!=null).length)} também na Steam`);
-  $('#lrows').innerHTML=L.slice(lf.page*LP,lf.page*LP+LP).map(g=>{
-    const twin=g.na_steam!=null&&G.find(x=>x.i===g.na_steam),info=[Lojas.NAMES[g.loja],g.y,g.nota&&`críticos ${g.nota}`,g.p>0&&`você jogou ${fmtH(g.p).replace(' ','\u00a0')}`].filter(Boolean).join(' · ');
-    return `<li><div><b>${esc(g.n)}</b><div class="meta">${esc(info)}</div>${g.na_steam!=null?`<p class="tem">Você também tem na Steam${twin&&twin.n!==g.n?': '+esc(twin.n):''}</p>`:''}</div><button class="btn" type="button" data-loja="${esc(g.loja)}" data-id="${esc(g.id)}" aria-label="Abrir ${esc(g.n)} na ${Lojas.NAMES[g.loja]}">Abrir na ${Lojas.NAMES[g.loja]}</button></li>`}).join('')||'<li>Nenhum jogo combina com esses filtros.</li>';
-  $('#lpage').textContent=`Página ${lf.page+1} de ${pages}`;$('#lprev').disabled=!lf.page;$('#lnext').disabled=lf.page>=pages-1;
-}
+// Os jogos da Epic e da GOG entram na mesma lista; os que a Steam também tem ficam como os da Steam
 E.showOthers=({jogos,avisos})=>{
-  others=jogos;$('#lojas').hidden=$('#lojasnav').hidden=!jogos.length&&!avisos.length;
-  $('#lmsg').textContent=avisos.join(' ');lojasDraw();
+  const x=Lojas.join(jogos,i=>M.has(i)||F.has(i));X=x.rows;also=x.also;
+  $('#lojaf').hidden=!jogos.length;if(!jogos.length)st.loja='';
+  $('#lmsg').textContent=avisos.join(' ');
+  applyTimes();E.refreshMarks();
 };
-for(const [id,k] of [['#lq','q'],['#ll','loja'],['#ls','so']])$(id).addEventListener(k==='q'?'input':'change',e=>{lf[k]=e.target.value;lf.page=0;lojasDraw()});
-for(const [id,d] of [['#lprev',-1],['#lnext',1]])$(id).onclick=()=>{lf.page+=d;lojasDraw();$('#lojas').scrollIntoView()};
-$('#lrows').onclick=async e=>{
-  const b=e.target.closest('[data-loja]');if(!b)return;
-  try{await E.openOther(b.dataset.loja,b.dataset.id);$('#lmsg').textContent=''}catch(x){$('#lmsg').textContent=String(x)}
-};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-loja]');if(b)E.openOther?.(b.dataset.loja,b.dataset.id)});
 
 // Suas estatísticas
 const HMAX=8;
@@ -650,7 +626,7 @@ const many=(n,one,more)=>`${br(n)} ${n===1?one:more}`;
 const styleName=s=>`<span><i class="sdot" style="background:${PAL[s]}"></i>${esc(S[s][1])}</span>`;
 const bars=(...L)=>`<span class="barra" aria-hidden="true">${L.filter(x=>x[1]>0).map(([c,w])=>`<i class="${c}" style="width:${w}%"></i>`).join('')}</span>`;
 function numerosDraw(){
-  const r=Numeros.stats(G,M),c=r.critica;
+  const r=Numeros.stats(every(),M),c=r.critica;
   const K=[[br(r.zerei),r.zerei===1?'jogo zerado':'jogos zerados'],[br(r.abandonei),r.abandonei===1?'abandonado':'abandonados'],[br(r.campanha)+' h','de campanhas zeradas'],[br(r.horas)+' h','jogadas na Steam'],[r.notas.n?br(r.notas.media,1):'—',r.notas.n?'sua nota média, em '+many(r.notas.n,'jogo','jogos'):'sua nota média']];
   $('#numk').innerHTML=K.map(k=>`<div class="kpi"><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
 
@@ -692,7 +668,7 @@ const rest=L=>L.length>HMAX?`<p class="note">E mais ${many(L.length-HMAX,'estilo
 function render(same){save();legend();draw();novosDraw();hojeDraw();quaseDraw();picks(same);list();numerosDraw();for(const b of document.querySelectorAll('.srow[data-s]'))b.setAttribute('aria-pressed',st.style===+b.dataset.s);$('#fs').value=st.lstyle}
 // Durações corrigidas: valem no lugar da automática, que continua guardada em g.auto
 function applyTimes(){
-  for(const g of G){
+  for(const g of every()){
     g.auto??={h:g.h,hp:g.hp,hf:g.hf,mu:g.mu};
     const t=F.get(g.i);
     for(const k of ['h','hp','hf','mu'])g[k]=t?t[k]??null:g.auto[k];
@@ -711,7 +687,7 @@ function fixShow(){
   $('#fixauto').disabled=!t;
 }
 function fixOpen(id){
-  fixing=G.find(g=>g.i===id);if(!fixing)return;
+  fixing=byId(id);if(!fixing)return;
   asked++;$('#fixq').value=fixing.n.replace(/\s*\(\d{4}\)$/,'');$('#fixlist').innerHTML='';$('#fixmsg').textContent='';$('#fixgo').disabled=false;
   for(const q of ['#fixleft','#fixskip','#fixback'])$(q).hidden=!comp;
   fixShow();if(!$('#fix').open)$('#fix').showModal();$(comp?'#fixskip':'#fixq').focus();
@@ -1019,18 +995,18 @@ const listOnly=x=>{relist({...NOFILTER,...x});sync()}; // tira os filtros da lis
 document.addEventListener('click',e=>{const fb=e.target.closest('[data-f]');if(fb){fixFrom='#'+fb.closest('[id]').id;fixOpen(+fb.dataset.f);return}const pb=e.target.closest('[data-play]');if(pb){E.play&&E.play(+pb.dataset.play,pb);return}const b=e.target.closest('[data-s]');if(b){setStyle(+b.dataset.s);return}const m=e.target.closest('[data-m]');if(m){kept.clear();st.pick=m.dataset.m;render()}});
 document.addEventListener('change',e=>{const w=e.target.closest('[data-k]');if(w)change(+w.dataset.g,w.dataset.k,w.value)});
 const bind=(id,k,num)=>$(id).addEventListener(id==='#q'?'input':'change',e=>relist({[k]:num?+e.target.value:e.target.value}));
-bind('#q','q');bind('#fs','lstyle',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fd','deck');bind('#fo','sort');
+bind('#q','q');bind('#fs','lstyle',1);bind('#fm','mech');bind('#fh','hr');bind('#fn','min',1);bind('#fp','played');bind('#fd','deck');bind('#fl','loja');bind('#fo','sort');
 $('#sheet').onclick=async()=>{
   const b=$('#sheet'),L=listed(),say=t=>{$('#sheetmsg').textContent=t};
   b.disabled=true;say('');
-  try{const p=await E.exportSheet(Planilha.rows(L,S,M,SNAME,E.proton));if(p)say(`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo exportado':'jogos exportados'} para ${p}`)}catch(e){say(String(e))}
+  try{const p=await E.exportSheet(Planilha.rows(L,S,M,SNAME,E.proton,g=>Lojas.list(Lojas.of(g,also))));if(p)say(`${L.length.toLocaleString('pt-BR')} ${L.length===1?'jogo exportado':'jogos exportados'} para ${p}`)}catch(e){say(String(e))}
   b.disabled=false;b.focus({preventScroll:true});
 };
 $('#prev').onclick=()=>{st.page--;list();$('#lista').scrollIntoView()};
 $('#next').onclick=()=>{st.page++;list();$('#lista').scrollIntoView()};
 $('#reset').onclick=()=>listOnly();
 $('#fp').insertAdjacentHTML('beforeend',STATUS.map(([k,n])=>`<option value="s:${k}">${n}</option>`).join(''));
-function sync(){$('#q').value=st.q;$('#fs').value=st.lstyle;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fd').value=st.deck;$('#fo').value=st.sort}
+function sync(){$('#q').value=st.q;$('#fs').value=st.lstyle;$('#fm').value=st.mech;$('#fh').value=st.hr;$('#fn').value=st.min;$('#fp').value=st.played;$('#fd').value=st.deck;$('#fl').value=st.loja;$('#fo').value=st.sort}
 
 // calm: a biblioteca mudou sozinha, e quem está olhando a tela não perde as sugestões nem o foco
 function load(d,calm){
@@ -1061,11 +1037,13 @@ const stat=t=>{$('#appstat').textContent=t},say=t=>{$('#datamsg').textContent=t}
 const day=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
 let shown='';
 // depois da biblioteca, com que os jogos das outras lojas são comparados
-let othersAt='';
+let othersAt='',asks=0;
 async function readOthers(){
+  const mine=++asks;
   const x=await invoke('other_stores').catch(e=>({jogos:[],avisos:['Não consegui ler as outras lojas: '+e]}));
   const key=JSON.stringify(x);if(!x||key===othersAt)return;
   while(othersAt&&inUse())await new Promise(r=>setTimeout(r,500));
+  if(mine!==asks)return; // já há uma leitura mais nova
   othersAt=key;E.showOthers(x);
 }
 // redraws only when something changed, so a refresh in the background never interrupts what is being done
@@ -1098,7 +1076,7 @@ E.exportSheet=linhas=>invoke('export_sheet',{linhas});
 E.saveTime=(id,time)=>invoke('set_time',{id,time});
 E.searchTimes=name=>invoke('search_times',{name});
 E.timeOf=name=>invoke('time_of',{name});
-E.openOther=(loja,id)=>invoke('open_other',{loja,id});
+E.openOther=(loja,id)=>invoke('open_other',{loja,id}).then(()=>stat(''),e=>stat(String(e)));
 E.checkOwned=itens=>invoke('check_owned',{itens});
 E.cover=async(id,wide)=>{const b=await invoke('cover',{id,wide});return b.byteLength?URL.createObjectURL(new Blob([b])):''};
 async function proton(){

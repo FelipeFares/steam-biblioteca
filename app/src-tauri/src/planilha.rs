@@ -7,8 +7,10 @@ use serde::Deserialize;
 /// One game, as the interface sends it. Dates are AAAA-MM-DD.
 #[derive(Deserialize, Default)]
 pub struct Line {
-    pub id: u32,
+    /// none for a game that Steam does not have
+    pub id: Option<u32>,
     pub jogo: String,
+    pub lojas: String,
     pub status: String,
     pub nota: Option<f64>,
     pub quando: Option<String>,
@@ -26,13 +28,13 @@ pub struct Line {
     pub marcas: String,
 }
 
-const COLUMNS: [(&str, f64); 17] = [
+const COLUMNS: [(&str, f64); 18] = [
     ("Jogo", 42.0),
     ("Status", 16.0),
     ("Sua nota", 10.0),
     ("Zerado ou abandonado em", 25.0),
     ("Onde jogou", 18.0),
-    ("Horas na Steam", 16.0),
+    ("Horas jogadas", 16.0),
     ("Jogou pela última vez", 22.0),
     ("Campanha (horas)", 18.0),
     ("Completo (horas)", 18.0),
@@ -44,6 +46,7 @@ const COLUMNS: [(&str, f64); 17] = [
     ("Chegou à biblioteca", 20.0),
     ("Mecânicas e temas", 48.0),
     ("Página na Steam", 46.0),
+    ("Lojas", 20.0),
 ];
 
 pub fn build(lines: &[Line]) -> Result<Vec<u8>, String> {
@@ -62,7 +65,7 @@ fn write(lines: &[Line]) -> Result<Vec<u8>, XlsxError> {
     }
     for (r, l) in (1u32..).zip(lines) {
         // text always as text: a name that starts with "=" must not become a formula
-        for (c, v) in [(0, &l.jogo), (1, &l.status), (4, &l.onde), (11, &l.proton), (12, &l.estilo), (15, &l.marcas)] {
+        for (c, v) in [(0, &l.jogo), (1, &l.status), (4, &l.onde), (11, &l.proton), (12, &l.estilo), (15, &l.marcas), (17, &l.lojas)] {
             if !v.is_empty() {
                 s.write_string(r, c, v)?;
             }
@@ -75,7 +78,9 @@ fn write(lines: &[Line]) -> Result<Vec<u8>, XlsxError> {
         for (c, v) in [(3, &l.quando), (6, &l.ultima), (14, &l.chegou)] {
             date(s, r, c, v, &day)?;
         }
-        s.write_string(r, 16, format!("https://store.steampowered.com/app/{}", l.id))?;
+        if let Some(id) = l.id {
+            s.write_string(r, 16, format!("https://store.steampowered.com/app/{id}"))?;
+        }
     }
     s.set_freeze_panes(1, 1)?;
     s.autofilter(0, 0, lines.len() as u32, COLUMNS.len() as u16 - 1)?;
@@ -97,7 +102,7 @@ mod tests {
     #[test]
     fn the_sheet_has_numbers_dates_and_plain_text() {
         let full = Line {
-            id: 70,
+            lojas: "Epic".into(),
             jogo: "=1+1 é \"nome\"".into(),
             status: "Zerei".into(),
             nota: Some(0.0),
@@ -105,16 +110,17 @@ mod tests {
             campanha: Some(7.5),
             ..Default::default()
         };
-        let bytes = build(&[full, Line { id: 9, jogo: "Outro".into(), ..Default::default() }]).unwrap();
+        let bytes = build(&[full, Line { id: Some(9), jogo: "Outro".into(), ..Default::default() }]).unwrap();
         let mut book: Xlsx<_> = Xlsx::new(std::io::Cursor::new(bytes)).unwrap();
         assert!(book.worksheet_formula("Jogos").unwrap().is_empty());
         let s = book.worksheet_range("Jogos").unwrap();
-        assert_eq!(s.get_size(), (3, 17));
+        assert_eq!(s.get_size(), (3, 18));
         assert_eq!(s.get((0, 3)), Some(&Data::String("Zerado ou abandonado em".into())));
         assert_eq!(s.get((1, 0)), Some(&Data::String("=1+1 é \"nome\"".into())));
         assert_eq!((s.get((1, 2)), s.get((1, 7))), (Some(&Data::Float(0.0)), Some(&Data::Float(7.5))));
         let Some(Data::DateTime(d)) = s.get((1, 3)) else { panic!("não é data") };
         assert_eq!(d.as_f64(), 43_588.0); // 3 de maio de 2019
+        assert_eq!((s.get((1, 16)), s.get((1, 17))), (Some(&Data::Empty), Some(&Data::String("Epic".into()))));
         assert_eq!(s.get((2, 3)), Some(&Data::Empty));
         assert_eq!(s.get((2, 16)), Some(&Data::String("https://store.steampowered.com/app/9".into())));
     }

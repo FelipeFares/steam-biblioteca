@@ -131,6 +131,30 @@ fn to_search<'a>(games: &'a [steam::Game], times: &Times, before: &HashSet<u32>,
     games.iter().filter(|g| !searched(g) && !(alone && before.contains(&g.id))).collect()
 }
 
+/// The Steam library, to find in it the games of the other stores.
+struct Twins {
+    ids: HashSet<u32>,
+    names: owned::Index<u32>,
+}
+
+impl Twins {
+    fn new<'a>(library: impl Iterator<Item = (&'a str, u32)> + Clone) -> Self {
+        Twins { ids: library.clone().map(|(_, id)| id).collect(), names: owned::Index::new(library) }
+    }
+
+    fn find(&self, g: &lojas::Game) -> Option<u32> {
+        // what the store itself says comes before the names
+        let (same, edition) = self.names.find(&g.n);
+        g.steam.iter().copied().find(|id| self.ids.contains(id)).or_else(|| same.into_iter().chain(edition).next())
+    }
+}
+
+/// The games that only the other stores have, to search for their times: one of each name.
+fn only_elsewhere(known: lojas::Known, twins: &Twins) -> Vec<steam::Game> {
+    let mut names = HashSet::new();
+    known.into_values().flatten().filter(|g| twins.find(g).is_none() && names.insert(g.n.to_lowercase())).map(|g| g.as_steam()).collect()
+}
+
 /// Puts what a search found in the cache and on the disk, so closing the app loses nothing. One
 /// that can't be written now (an antivirus may be reading the file) goes with the next.
 fn keep(path: &PathBuf, cache: &mut Times, id: u32, e: hltb::Entry) {
@@ -149,11 +173,19 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
     let chosen = config::load(&dir);
     let steam_dir = steam::steam_path(chosen.steam_dir.as_deref())?;
     let tags = tag_names(&dir).await?;
-    let s = steam_dir.clone();
-    let (games, steam_ts) = tauri::async_runtime::spawn_blocking(move || {
+    let (s, d) = (steam_dir.clone(), dir.clone());
+    let (games, elsewhere, steam_ts) = tauri::async_runtime::spawn_blocking(move || {
         // taken first: what Steam writes in the meantime is not in this reading
         let ts = steam::licenses_time(&s);
-        steam::read_library(&s, chosen.account.as_deref(), &tags).map(|games| (games, ts))
+        steam::read_library(&s, chosen.account.as_deref(), &tags).map(|games| {
+            // a refresh that starts by itself is about Steam alone
+            let elsewhere = if alone { vec![] } else {
+                let mut known: lojas::Known = read_json(&d.join("lojas.json"));
+                lojas::update(&mut known, &lojas::Places::of_this_pc());
+                only_elsewhere(known, &Twins::new(games.iter().map(|g| (g.name.as_str(), g.id))))
+            };
+            (games, elsewhere, ts)
+        })
     })
     .await
     .map_err(|e| e.to_string())??;
@@ -178,7 +210,8 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
     let cache_path = dir.join("hltb.json");
     let mut cache: Times = read_json(&cache_path);
     cache.retain(|_, v| !v.as_ref().is_some_and(|e| e.error == Some(true)));
-    let todo = to_search(&games, &cache, &before, alone);
+    let mut todo = to_search(&games, &cache, &before, alone);
+    todo.extend(to_search(&elsewhere, &cache, &before, alone));
     let mut left = 0;
     if !todo.is_empty() {
         // The search can take long, so the games show up before it, still without a time, and the
@@ -424,6 +457,14 @@ struct Other {
     #[serde(flatten)]
     jogo: lojas::Game,
     na_steam: Option<u32>,
+    i: u32,
+    h: Option<f64>,
+    hp: Option<f64>,
+    hf: Option<f64>,
+    hn: Option<String>,
+    mu: Option<u8>,
+    /// its time is still to be searched for
+    b: bool,
 }
 
 #[derive(Serialize)]
@@ -445,14 +486,15 @@ async fn other_stores(app: AppHandle) -> Result<Others, String> {
             write_json(&path, &known)?;
         }
         let library = saved(&dir).games;
-        let ids: HashSet<u32> = library.iter().map(|g| g.i).collect();
-        let names = owned::Index::new(library.iter().map(|g| (g.n.as_str(), g.i)));
-        let on_steam = |g: &lojas::Game| {
-            // what the store itself says comes before the names
-            let (same, edition) = names.find(&g.n);
-            g.steam.iter().copied().find(|id| ids.contains(id)).or_else(|| same.into_iter().chain(edition).next())
+        let twins = Twins::new(library.iter().map(|g| (g.n.as_str(), g.i)));
+        let times: Times = read_json(&dir.join("hltb.json"));
+        let other = |jogo: lojas::Game| {
+            let i = jogo.number();
+            let time = times.get(&i.to_string()).and_then(|e| e.as_ref());
+            let classify::Row { h, hp, hf, hn, mu, .. } = classify::row(&jogo.as_steam(), time, None);
+            Other { na_steam: twins.find(&jogo), i, h, hp, hf, hn, mu, b: time.is_none(), jogo }
         };
-        let jogos = known.into_values().flatten().map(|jogo| Other { na_steam: on_steam(&jogo), jogo }).collect();
+        let jogos = known.into_values().flatten().map(other).collect();
         Ok(Others { jogos, avisos })
     };
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
@@ -844,6 +886,19 @@ mod tests {
     use super::*;
 
     /// Prints the date for the test below, which gives it another time zone.
+    #[test]
+    fn times_are_searched_once_for_what_steam_does_not_have() {
+        let game = |loja: &str, id: &str, n: &str, steam: Vec<u32>| lojas::Game { loja: loja.into(), id: id.into(), n: n.into(), steam, ..Default::default() };
+        let twins = Twins::new([("Jogo Um", 1), ("Outro nome", 2)].into_iter());
+        let known = lojas::Known::from([
+            ("epic".into(), vec![game("epic", "a", "JOGO UM", vec![]), game("epic", "b", "Só fora", vec![])]),
+            ("gog".into(), vec![game("gog", "c", "só fora", vec![]), game("gog", "d", "Pelo número", vec![9, 2]), game("gog", "e", "Só na GOG", vec![9])]),
+        ]);
+        assert_eq!(twins.find(&known["gog"][1]), Some(2));
+        let names: Vec<_> = only_elsewhere(known, &twins).into_iter().map(|g| g.name).collect();
+        assert_eq!(names, ["Só fora", "Só na GOG"]);
+    }
+
     #[test]
     fn prints_today() {
         println!("today={:?}", today());
