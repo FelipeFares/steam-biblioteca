@@ -418,10 +418,6 @@ async fn check_owned(app: AppHandle, itens: Vec<owned::Asked>) -> Result<Vec<own
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
 }
 
-fn program_data() -> Option<PathBuf> {
-    std::env::var_os("ProgramData").map(PathBuf::from)
-}
-
 /// A game of another store and the same game in the Steam library, if it is there.
 #[derive(Serialize)]
 struct Other {
@@ -444,7 +440,7 @@ async fn other_stores(app: AppHandle) -> Result<Others, String> {
         let path = dir.join("lojas.json");
         let mut known: lojas::Known = read_json(&path);
         let old = known.clone();
-        let avisos = lojas::update(&mut known, program_data().as_deref());
+        let avisos = lojas::update(&mut known, &lojas::Places::of_this_pc());
         if known != old {
             write_json(&path, &known)?;
         }
@@ -467,7 +463,7 @@ async fn other_stores(app: AppHandle) -> Result<Others, String> {
 fn open_other(app: AppHandle, loja: String, id: String) -> Result<(), String> {
     let known: lojas::Known = read_json(&data_dir(&app)?.join("lojas.json"));
     let game = known.get(&loja).and_then(|l| l.iter().find(|g| g.id == id)).ok_or("não achei esse jogo")?;
-    open::that_detached(lojas::address(game, program_data().as_deref())).map_err(|e| format!("não consegui abrir a loja: {}", why(&e)))
+    open::that_detached(lojas::address(game, &lojas::Places::of_this_pc())).map_err(|e| format!("não consegui abrir a loja: {}", why(&e)))
 }
 
 /// The picture of a game that Steam keeps on this PC; empty when there is none.

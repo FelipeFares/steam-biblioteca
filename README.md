@@ -59,7 +59,7 @@ Tudo é lido do **cache local do cliente Steam** neste computador:
 - `appcache/packageinfo.vdf` e `appcache/librarycache`: quais jogos estão na sua biblioteca, próprios e da Família, e as capas;
 - `userdata/<conta>/config/localconfig.vdf`: as suas horas jogadas.
 
-O app só lê esses arquivos: não muda nada na Steam e não pede login. Das outras lojas, ele lê, em `%ProgramData%`, o catálogo do Epic Games Launcher (`catcache.bin`) e o banco do GOG Galaxy (`galaxy-2.0.db`). Com ele aberto, olha as datas deles a cada 15 segundos para saber se há algo novo.
+O app só lê esses arquivos: não muda nada na Steam e não pede login. Das outras lojas, ele lê, em `%ProgramData%`, o banco do GOG Galaxy (`galaxy-2.0.db`) e o catálogo do Epic Games Launcher antigo (`catcache.bin`); do launcher novo, os arquivos de `%LocalAppData%\com.epicgames.eglv2\cache`. Com ele aberto, olha as datas deles a cada 15 segundos para saber se há algo novo.
 
 A pasta da Steam e a conta (a última que entrou) são detectadas automaticamente. Para trocar, use **Configurações**, que lista as contas pelo nome e abre sozinha quando o app não consegue descobrir. As variáveis `STEAM_PATH` e `STEAM_ACCOUNT`, das versões anteriores, ainda valem quando não há uma escolha ali.
 
