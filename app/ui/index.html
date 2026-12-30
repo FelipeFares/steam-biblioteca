@@ -190,8 +190,19 @@ input,select,textarea{font:16px Barlow;color:var(--ink);background:var(--panel);
 .curta:empty{margin:0;padding:0;min-height:0}
 .jogo .tambem{color:var(--gold);font-size:14px}
 .jogo .tambem .link{color:inherit;font-size:inherit}
-.jogo .proton a{font-weight:400;font-size:14px;color:var(--mute);text-decoration:underline;text-underline-offset:3px}
-.jogo a:hover,.jogo .proton a:hover{color:var(--blue)}
+.jogo a:hover{color:var(--blue)}
+.jogo .proton{margin-top:7px}
+.jogo .selo{--a:#a9b4bd;--b:#dfe6eb;--t:#10181f;display:inline-flex;align-items:stretch;vertical-align:top;border:1px solid var(--a);border-radius:7px;overflow:hidden;font:700 13px/1 Barlow;text-decoration:none}
+.jogo .selo svg{box-sizing:content-box;width:20px;height:14px;padding:4px 6px;background:#0b141c;color:var(--b)}
+.jogo .selo span{display:flex;align-items:center;padding:0 9px 0 8px;background:linear-gradient(135deg,var(--b),var(--a));color:var(--t)}
+.jogo .selo:hover{filter:brightness(1.12)}
+.selo.native{--a:#4fb86a;--b:#93e6a6}
+.selo.platinum{--a:#9db9d3;--b:#e6f0f9}
+.selo.gold{--a:#d9a92c;--b:#ffe08a}
+.selo.silver{--a:#959ea6;--b:#d3dade}
+.selo.bronze{--a:#c27a3c;--b:#eab181}
+.selo.borked{--a:#a62f2f;--b:#c24141;--t:#fff}
+.selo.borked svg{color:#ff9b9b}
 .jogo .capa{font-size:18px}
 .games .seu{padding-left:22px}
 .seu>div{display:grid;grid-template-columns:154px 1fr;gap:8px;width:264px}
@@ -586,7 +597,9 @@ function sameFocus(redraw){
   redraw();
   if(q)document.querySelector(q)?.focus({preventScroll:true});
 }
-const protonLink=g=>{const t=!g.lojas&&Proton.name(E.proton.get(g.i));return t?`<div class="proton"><a href="https://www.protondb.com/app/${g.i}" target="_blank" rel="noopener">ProtonDB: ${t}</a></div>`:''};
+// um portátil: a tela no meio e os controles dos lados
+const DECK='<svg viewBox="0 0 20 14" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M4 1h12a4 4 0 0 1 4 4v4a4 4 0 0 1-4 4H4a4 4 0 0 1-4-4V5a4 4 0 0 1 4-4Zm1.6 2v8h8.8V3H5.600ZM2.900 4.200a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400Zm14.200 0a1.200 1.200 0 1 0 0 2.400 1.200 1.200 0 0 0 0-2.400Z"/></svg>';
+const protonLink=g=>{const t=!g.lojas&&Proton.name(E.proton.get(g.i));return t?`<div class="proton"><a class="selo ${E.proton.get(g.i)}" href="https://www.protondb.com/app/${g.i}" target="_blank" rel="noopener" title="${Proton.about(E.proton.get(g.i))}" aria-label="${Proton.about(E.proton.get(g.i))}">${DECK}<span>${t}</span></a></div>`:''};
 const alsoIn=g=>{const L=Lojas.onePerStore(also.get(g.i),g.n);return L.length?`<div class="tambem">Também ${L.map(x=>`na <button class="link" type="button" data-loja="${esc(x.loja)}" data-id="${esc(x.id)}" title="Abrir na ${Lojas.NAMES[x.loja]}">${Lojas.NAMES[x.loja]}</button>${Lojas.sameName(x.n,g.n)?'':` (${esc(x.n)})`}`).join(', ').replace(/, (na <button(?:(?!, na <button).)*)$/,' e $1')}</div>`:''};
 const playBtn=g=>g.lojas?g.lojas.map(x=>`<button class="play" type="button" data-loja="${esc(x.loja)}" data-id="${esc(x.id)}" aria-label="Abrir ${esc(g.n)} na ${Lojas.NAMES[x.loja]}">Abrir na ${Lojas.NAMES[x.loja]}</button>`).join(''):E.canPlay?`<button class="play" type="button" data-play="${g.i}">Jogar na Steam</button>`:'';
 function row(g){

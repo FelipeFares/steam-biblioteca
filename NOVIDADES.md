@@ -2,6 +2,12 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 1.1.1
+
+### Melhorias
+
+- A nota do ProtonDB, na lista, virou um selo com a cor de cada nota. Passe o mouse para ver o que ela diz do Steam Deck e clique para abrir a página do jogo no ProtonDB.
+
 ## 1.1.0
 
 ### Melhorias
