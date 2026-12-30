@@ -12,7 +12,7 @@ const GAP: Duration = Duration::from_secs(1);
 const FRESH: i64 = 30 * 24 * 3600;
 /// Games in a row that fail before the search ends. The next one goes on from there.
 const MAX_FAILED: usize = 3;
-/// How many games go by between two moments of saving and showing.
+/// How many games go by between two moments of showing what came.
 const BATCH: usize = 25;
 
 /// One cached answer (proton.json).
@@ -77,13 +77,14 @@ pub fn to_ask(ids: &[u32], known: &Ratings, now: i64) -> Vec<u32> {
     new.chain(old).copied().collect()
 }
 
-/// Asks for each game. `save` gets everything known, now and then and at the end.
+/// Asks for each game. `save` gets everything known after each answer, so closing the app loses
+/// nothing, and whether it is time to show it.
 pub async fn update(
     site: &mut impl Site,
     todo: &[u32],
     known: &mut Ratings,
     now: i64,
-    mut save: impl FnMut(&Ratings) -> Result<(), String>,
+    mut save: impl FnMut(&Ratings, bool) -> Result<(), String>,
 ) -> Result<(), String> {
     let mut failed = 0;
     for (n, id) in todo.iter().enumerate() {
@@ -98,12 +99,12 @@ pub async fn update(
         if failed == MAX_FAILED {
             break;
         }
-        if (n + 1) % BATCH == 0 {
-            save(known)?;
+        if n + 1 < todo.len() {
+            save(known, (n + 1) % BATCH == 0)?;
         }
         tokio::time::sleep(GAP).await;
     }
-    save(known)
+    save(known, true)
 }
 
 #[cfg(test)]
@@ -119,12 +120,12 @@ mod tests {
         }
     }
 
-    /// The games asked for, what is known at the end and how many times it was saved.
+    /// The games asked for, what is known at the end and how many times it was shown.
     fn run(answer: fn(u32) -> Result<Option<String>, Refusal>, todo: &[u32]) -> (Vec<u32>, Ratings, usize) {
         let rt = tokio::runtime::Builder::new_current_thread().enable_all().start_paused(true).build().unwrap();
         let (mut site, mut known, mut saves) = (Fake(answer, vec![]), Ratings::new(), 0);
-        rt.block_on(update(&mut site, todo, &mut known, 5, |_| {
-            saves += 1;
+        rt.block_on(update(&mut site, todo, &mut known, 5, |_, show| {
+            saves += usize::from(show);
             Ok(())
         }))
         .unwrap();

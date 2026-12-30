@@ -6,6 +6,8 @@ O que mudou em cada versão. A parte de cada uma vai para o texto da release no 
 
 ### Melhorias
 
+- **Outras lojas:** seus jogos da Epic e da GOG numa seção própria, com busca, filtros e um aviso nos que você também tem na Steam. O app lê o que o Epic Games Launcher e o GOG Galaxy guardam neste computador, sem pedir senha.
+- **Já tenho?** procura também na Epic e na GOG, para você não comprar de novo.
 - **Steam Deck:** cada jogo da lista completa mostra a nota do ProtonDB, que diz como ele roda no Linux e no Steam Deck segundo quem joga neles. Dá para filtrar por "Roda bem", "Roda com problemas" e "Não roda", e a nota vai também na planilha. As notas chegam aos poucos, um jogo por segundo, e são consultadas de novo a cada mês.
 - Os blocos dos jogos, em "O que jogo hoje?", "Quase lá" e nas sugestões, têm a arte do jogo ao fundo, a que a Steam já guarda no seu computador.
 

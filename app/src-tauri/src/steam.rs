@@ -494,7 +494,7 @@ pub fn ymd(ts: i64) -> (i32, u32, u32) {
     ((if m <= 2 { y + 1 } else { y }) as i32, m as u32, d as u32)
 }
 
-fn year_of(ts: i64) -> i32 {
+pub fn year_of(ts: i64) -> i32 {
     ymd(ts).0
 }
 

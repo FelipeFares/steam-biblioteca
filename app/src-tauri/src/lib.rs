@@ -3,6 +3,7 @@ mod classify;
 mod config;
 mod erro;
 mod hltb;
+mod lojas;
 mod marks;
 mod owned;
 mod planilha;
@@ -378,9 +379,11 @@ async fn run_proton(app: &AppHandle) -> Result<(), String> {
     if todo.is_empty() {
         return Ok(());
     }
-    proton::update(&mut proton::Client::new()?, &todo, &mut known, now(), |k| {
+    proton::update(&mut proton::Client::new()?, &todo, &mut known, now(), |k, show| {
         write_json(&path, k)?;
-        let _ = app.emit("proton", ());
+        if show {
+            let _ = app.emit("proton", ());
+        }
         Ok(())
     })
     .await
@@ -396,6 +399,7 @@ async fn steam_stamp(app: AppHandle) -> Result<String, String> {
 #[tauri::command]
 async fn check_owned(app: AppHandle, itens: Vec<owned::Asked>) -> Result<Vec<owned::Answer>, String> {
     let library = saved(&data_dir(&app)?).games;
+    let others: lojas::Known = read_json(&data_dir(&app)?.join("lojas.json"));
     if library.is_empty() {
         return Err("a sua biblioteca ainda está sendo lida pela primeira vez".into());
     }
@@ -404,9 +408,66 @@ async fn check_owned(app: AppHandle, itens: Vec<owned::Asked>) -> Result<Vec<own
         let ids = owned::missing(&itens, &library);
         // Steam's files take a second to read: only when some game is not in the library
         let outside = if ids.is_empty() { HashMap::new() } else { steam::outside(&steam?, &ids)? };
-        Ok(owned::check(&itens, &library, &outside))
+        let mut answers = owned::check(&itens, &library, &outside);
+        let stores = owned::Index::new(others.values().flatten().map(|g| (g.n.as_str(), g.loja.clone())));
+        for (a, asked) in answers.iter_mut().zip(&itens) {
+            (a.lojas, a.edicoes) = stores.find(&asked.nome);
+        }
+        Ok(answers)
     };
     tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
+}
+
+fn program_data() -> Option<PathBuf> {
+    std::env::var_os("ProgramData").map(PathBuf::from)
+}
+
+/// A game of another store and the same game in the Steam library, if it is there.
+#[derive(Serialize)]
+struct Other {
+    #[serde(flatten)]
+    jogo: lojas::Game,
+    na_steam: Option<u32>,
+}
+
+#[derive(Serialize)]
+struct Others {
+    jogos: Vec<Other>,
+    avisos: Vec<String>,
+}
+
+/// The games of Epic and GOG: read again from their files on this PC, or as they were last seen.
+#[tauri::command]
+async fn other_stores(app: AppHandle) -> Result<Others, String> {
+    let dir = data_dir(&app)?;
+    let work = move || {
+        let path = dir.join("lojas.json");
+        let mut known: lojas::Known = read_json(&path);
+        let old = known.clone();
+        let avisos = lojas::update(&mut known, program_data().as_deref());
+        if known != old {
+            write_json(&path, &known)?;
+        }
+        let library = saved(&dir).games;
+        let ids: HashSet<u32> = library.iter().map(|g| g.i).collect();
+        let names = owned::Index::new(library.iter().map(|g| (g.n.as_str(), g.i)));
+        let on_steam = |g: &lojas::Game| {
+            // what the store itself says comes before the names
+            let (same, edition) = names.find(&g.n);
+            g.steam.iter().copied().find(|id| ids.contains(id)).or_else(|| same.into_iter().chain(edition).next())
+        };
+        let jogos = known.into_values().flatten().map(|jogo| Other { na_steam: on_steam(&jogo), jogo }).collect();
+        Ok(Others { jogos, avisos })
+    };
+    tauri::async_runtime::spawn_blocking(work).await.map_err(|e| e.to_string())?
+}
+
+/// Shows the game in the program of its store.
+#[tauri::command]
+fn open_other(app: AppHandle, loja: String, id: String) -> Result<(), String> {
+    let known: lojas::Known = read_json(&data_dir(&app)?.join("lojas.json"));
+    let game = known.get(&loja).and_then(|l| l.iter().find(|g| g.id == id)).ok_or("não achei esse jogo")?;
+    open::that_detached(lojas::address(game, program_data().as_deref())).map_err(|e| format!("não consegui abrir a loja: {}", why(&e)))
 }
 
 /// The picture of a game that Steam keeps on this PC; empty when there is none.
@@ -762,6 +823,8 @@ pub fn run() {
             get_proton,
             refresh_proton,
             check_owned,
+            other_stores,
+            open_other,
             cover,
             settings,
             choose_steam_dir,

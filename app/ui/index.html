@@ -20,13 +20,13 @@ a{color:var(--blue)}
 .wrap{max-width:1240px;margin:0 auto}
 .lead{color:var(--mute);max-width:70ch;margin:8px 0 0}
 nav{position:sticky;top:0;z-index:5;padding-inline:max(5vw,16px);background:#0b141ccc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
-nav .wrap{display:flex;gap:4px 9px;align-items:center;flex-wrap:wrap;padding:10px 0 6px}
+nav .wrap{display:flex;gap:4px 7px;align-items:center;flex-wrap:wrap;padding:10px 0 6px}
 nav b{font-family:"Barlow Condensed";font-size:21px;margin-right:auto}
 #ver{font:500 13px Barlow;color:var(--mute);white-space:nowrap}
 nav a{color:var(--ink);text-decoration:none;font-weight:500;padding:10px 4px}
 nav a:hover{color:var(--blue)}
 #novosnav span{font:700 14px Barlow;background:var(--gold);color:#1a1300;border-radius:999px;padding:1px 8px}
-.appbtn{font:600 15px Barlow;background:var(--hot);color:#1a0b06;border:0;border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+.appbtn{font:600 15px Barlow;background:var(--hot);color:#1a0b06;border:0;border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}
 .appbtn.alt{background:var(--panel);color:var(--ink);border:1px solid var(--line)}
 .mk{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:13px;color:var(--mute)}
 .mk select{min-height:32px;padding:4px 6px;font-size:14px}
@@ -65,6 +65,12 @@ dialog::backdrop{background:#060b10cc}
 #revbtns .hint{background:var(--blue);color:#06202f;border-color:var(--blue)}
 .novosp{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(380px,100%),1fr));gap:12px;margin-top:16px}
 .novo{display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px}
+.outras{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:10px}
+.outras li{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.outras li>div{min-width:0;overflow-wrap:anywhere}
+.outras b{font-weight:600}
+.outras .tem{color:var(--gold);font-size:14px;margin:2px 0 0}
+.outras .btn{flex:none}
 .bar2 h2,.bar2 h3{color:var(--ink);margin:0}
 .novo h3{font-size:22px}
 .novo h3 a{color:var(--ink);text-decoration:none}
@@ -217,7 +223,7 @@ footer p{max-width:80ch}
 </style>
 </head>
 <body>
-<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#quase">Quase lá</a><a href="#lista">Lista</a><a href="#numeros">Estatísticas</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
+<nav><div class="wrap"><b>Minha estante Steam <span id="ver"></span></b><a href="#novos" id="novosnav" hidden>Novos <span></span></a><a href="#mapa">Mapa</a><a href="#estilos">Estilos</a><a href="#hoje">O que jogar</a><a href="#quase">Quase lá</a><a href="#lista">Lista</a><a href="#lojas" id="lojasnav" hidden>Lojas</a><a href="#numeros">Estatísticas</a><span id="appbar" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><button class="appbtn" id="temgo" type="button" title="Confere uma lista da loja da Steam. Ctrl+V também abre">Já tenho?</button></span><span id="appstat" role="status"></span></div></nav>
 
 <section class="band" id="novos" style="background:#0b141c" aria-labelledby="novost" hidden><div class="wrap">
   <div class="bar2" style="margin:0"><h2 id="novost">Novos na estante</h2><button class="btn" id="novosoff" type="button">Dispensar</button></div>
@@ -346,6 +352,20 @@ footer p{max-width:80ch}
   <div class="bar2"><button class="btn" id="prev" type="button">Anterior</button><span id="pageinfo"></span><button class="btn" id="next" type="button">Próxima</button></div>
 </div></section>
 
+<section class="band" id="lojas" aria-labelledby="lojast" hidden><div class="wrap">
+  <h2 id="lojast">Outras lojas</h2>
+  <p class="lead">Seus jogos da Epic e da GOG, lidos do que o Epic Games Launcher e o GOG Galaxy guardam neste PC, com um aviso nos que você também tem na Steam. Eles não entram nas sugestões nem nas estatísticas.</p>
+  <div class="filters">
+    <label>Buscar<input id="lq" type="search" placeholder="Nome do jogo"></label>
+    <label>Loja<select id="ll"><option value="">Todas</option><option value="epic">Epic</option><option value="gog">GOG</option></select></label>
+    <label>Na Steam<select id="ls"><option value="">Todos</option><option value="nova">Só os que não tenho na Steam</option><option value="tem">Só os repetidos</option></select></label>
+  </div>
+  <div class="bar2"><span id="lcount"></span></div>
+  <p class="appmsg" id="lmsg" role="status" style="overflow-wrap:anywhere"></p>
+  <ul class="outras" id="lrows"></ul>
+  <div class="bar2"><button class="btn" id="lprev" type="button">Anterior</button><span id="lpage"></span><button class="btn" id="lnext" type="button">Próxima</button></div>
+</div></section>
+
 <section class="band" id="numeros" style="background:#0b141c"><div class="wrap">
   <h2>Suas estatísticas</h2>
   <p class="lead">Contas feitas com seus status, suas notas e as horas que a Steam registrou. Quanto mais jogos você marcar, mais elas dizem.</p>
@@ -367,6 +387,7 @@ footer p{max-width:80ch}
 <script src="compras.js"></script>
 <script src="numeros.js"></script>
 <script src="proton.js"></script>
+<script src="lojas.js"></script>
 <script src="planilha.js"></script>
 <script>
 {
@@ -599,6 +620,29 @@ function list(){
   paint($('#rows'),L.slice(st.page*PER,st.page*PER+PER).map(row).join('')||'<tr><td class="vazio" colspan="7">Nenhum jogo combina com esses filtros.</td></tr>',true);
 }
 
+// Outras lojas
+const LP=60;
+let others=[];
+const lf={q:'',loja:'',so:'',page:0};
+function lojasDraw(){
+  const L=Lojas.filter(others,lf),pages=Math.max(1,Math.ceil(L.length/LP));lf.page=Math.min(lf.page,pages-1);
+  $('#lcount').textContent=many(L.length,'jogo','jogos')+(lf.so?'':` · ${br(L.filter(g=>g.na_steam!=null).length)} também na Steam`);
+  $('#lrows').innerHTML=L.slice(lf.page*LP,lf.page*LP+LP).map(g=>{
+    const twin=g.na_steam!=null&&G.find(x=>x.i===g.na_steam),info=[Lojas.NAMES[g.loja],g.y,g.nota&&`críticos ${g.nota}`,g.p>0&&`você jogou ${fmtH(g.p).replace(' ','\u00a0')}`].filter(Boolean).join(' · ');
+    return `<li><div><b>${esc(g.n)}</b><div class="meta">${esc(info)}</div>${g.na_steam!=null?`<p class="tem">Você também tem na Steam${twin&&twin.n!==g.n?': '+esc(twin.n):''}</p>`:''}</div><button class="btn" type="button" data-loja="${esc(g.loja)}" data-id="${esc(g.id)}" aria-label="Abrir ${esc(g.n)} na ${Lojas.NAMES[g.loja]}">Abrir na ${Lojas.NAMES[g.loja]}</button></li>`}).join('')||'<li>Nenhum jogo combina com esses filtros.</li>';
+  $('#lpage').textContent=`Página ${lf.page+1} de ${pages}`;$('#lprev').disabled=!lf.page;$('#lnext').disabled=lf.page>=pages-1;
+}
+E.showOthers=({jogos,avisos})=>{
+  others=jogos;$('#lojas').hidden=$('#lojasnav').hidden=!jogos.length&&!avisos.length;
+  $('#lmsg').textContent=avisos.join(' ');lojasDraw();
+};
+for(const [id,k] of [['#lq','q'],['#ll','loja'],['#ls','so']])$(id).addEventListener(k==='q'?'input':'change',e=>{lf[k]=e.target.value;lf.page=0;lojasDraw()});
+for(const [id,d] of [['#lprev',-1],['#lnext',1]])$(id).onclick=()=>{lf.page+=d;lojasDraw();$('#lojas').scrollIntoView()};
+$('#lrows').onclick=async e=>{
+  const b=e.target.closest('[data-loja]');if(!b)return;
+  try{await E.openOther(b.dataset.loja,b.dataset.id);$('#lmsg').textContent=''}catch(x){$('#lmsg').textContent=String(x)}
+};
+
 // Suas estatísticas
 const HMAX=8;
 const br=(v,d=0)=>v.toLocaleString('pt-BR',{maximumFractionDigits:d});
@@ -724,17 +768,23 @@ $('#fixend').onclick=()=>$('#fix').close();
 $('#fix').addEventListener('close',()=>{asked++;const g=fixing;fixing=null;if(comp){comp=null;hojePick();hojeDraw();$('#compgo').focus({preventScroll:true});return}if(g)document.querySelector(`${fixFrom} [data-f="${g.i}"]`)?.focus({preventScroll:true})});
 
 // Capas que a Steam já guardou neste PC. O lugar da imagem fica reservado, com as iniciais, até ela chegar.
+const FMAX=60; // artes de fundo guardadas na memória
 const covers=new Map(); // id, ou f+id para a arte de fundo -> endereço da imagem
 const taken=new WeakSet(); // as caixas que já têm a capa, ou estão à espera dela
 const coverBox=(id,name,style)=>`<span class="capa"${id?` data-capa="${id}"`:''} aria-hidden="true" style="--c:${PAL[style]||'#66c0f4'}">${esc((name.match(/[\p{L}\p{N}]+/gu)||[]).slice(0,2).map(w=>w[0].toUpperCase()).join(''))}</span>`;
 const none=new Set(); // sem capa neste PC da última vez
 // once: não procura de novo as que faltaram. A lista é refeita a cada letra da busca
+// a arte mais antiga sai da memória; a que está na tela continua lá, já desenhada
+function dropArts(){
+  const arts=[...covers.keys()].filter(k=>k[0]==='f');
+  for(const k of arts.slice(0,Math.max(0,arts.length-FMAX))){const src=covers.get(k);covers.delete(k);setTimeout(()=>URL.revokeObjectURL(src),10000)}
+}
 async function coversIn(box,once){
   for(const el of box.querySelectorAll('[data-capa]')){
     const wide='fundo' in el.dataset,id=(wide?'f':'')+el.dataset.capa;
     if(taken.has(el)||!el.isConnected||once&&none.has(id))continue; // a lista pode ter mudado no meio
     taken.add(el);
-    if(!covers.has(id)){const src=await E.cover?.(+el.dataset.capa,wide).catch(()=>'');if(src)covers.set(id,src);else none.add(id)}
+    if(!covers.has(id)){const src=await E.cover?.(+el.dataset.capa,wide).catch(()=>'');if(src)covers.set(id,src);else none.add(id);if(wide)dropArts()}
     if(!covers.has(id)||!el.isConnected){taken.delete(el);continue}
     const im=new Image();im.alt='';
     im.onload=()=>{if(!wide&&im.naturalWidth>im.naturalHeight)im.className='wide';el.replaceChildren(im)};
@@ -793,7 +843,7 @@ const KIND={dlc:'uma DLC',music:'uma trilha sonora',demo:'uma demonstração',to
 function verdict(x){
   const L=(x.jogos||[]).map(id=>G.find(g=>g.i===id)).filter(Boolean),g=L[0],names=L.map(g=>g.n).join(', ');
   if(x.r==='tem'){
-    const more=g&&[mine(g),g.h&&`campanha de ${fmtH(g.h)}`,g.p>0?`você jogou ${fmtH(g.p)}`:!pl(g)&&'você nunca jogou'];
+    const more=g&&[x.lojas?.length&&'também na '+Lojas.list(x.lojas),mine(g),g.h&&`campanha de ${fmtH(g.h)}`,g.p>0?`você jogou ${fmtH(g.p)}`:!pl(g)&&'você nunca jogou'];
     return{as:'sim',g,say:'✓ Já está na biblioteca',why:['sua ou da família',...more||[]].filter(Boolean).join(' · ')};
   }
   if(x.r==='edicao')return{as:'talvez',g,say:'≈ Você tem outra edição',why:names};
@@ -811,10 +861,10 @@ async function ask(items){
     const single=list.filter(x=>!x.pacote),got=single.length?await E.checkOwned(single.map(x=>({id:x.id||null,nome:x.nome}))):[];
     if(n!==asking)return;
     const order={sim:0,talvez:1,nao:2};
-    answers=list.map(x=>x.pacote?{...x,r:'pacote'}:{...x,...got.shift()}).map(x=>({...x,...verdict(x)})).sort((a,b)=>order[a.as]-order[b.as]);
+    answers=list.map(x=>x.pacote?{...x,r:'pacote'}:{...x,...got.shift()}).map(x=>({...x,...(Lojas.verdict(x)||verdict(x))})).sort((a,b)=>order[a.as]-order[b.as]);
   }catch(e){if(n===asking)$('#temmsg').textContent='Não consegui conferir: '+e;return}
   const count=k=>answers.filter(x=>x.as===k).length,[yes,maybe,no]=['sim','talvez','nao'].map(count);
-  $('#temmsg').textContent=[yes&&(yes===1?'1 já está na biblioteca':yes+' já estão na biblioteca'),maybe&&(maybe===1?'1 em dúvida':maybe+' em dúvida'),no&&(no===1?'1 não encontrado':no+' não encontrados')].filter(Boolean).join(' · ')+(items.length>ASKMAX?`. Conferi só os ${ASKMAX} primeiros.`:'');
+  $('#temmsg').textContent=[yes&&'Você já tem '+yes,maybe&&(maybe===1?'1 em dúvida':maybe+' em dúvida'),no&&(no===1?'1 não encontrado':no+' não encontrados')].filter(Boolean).join(' · ')+(items.length>ASKMAX?`. Conferi só os ${ASKMAX} primeiros.`:'');
   $('#temlist').innerHTML=answers.map((x,i)=>{const name=x.as==='sim'&&x.g?x.g.n:x.nome,id=x.id||x.as==='sim'&&x.g?.i;return `<li class="ans ${x.as}">${coverBox(x.g?.i,name,x.g?.s)}<div><b>${id?storeLink(id,name):esc(name)}</b><p><span class="r">${x.say}</span>${x.why?' · '+esc(x.why):''}</p>${x.as==='nao'?`<p><button class="link" type="button" data-dur="${i}" aria-label="Ver a duração de ${esc(name)}">Ver duração</button></p>`:''}</div></li>`}).join('');
   $('#temlist').scrollTop=0;coversIn($('#temlist'));
   if(no||answers.some(x=>x.r==='licenca')){
@@ -1010,10 +1060,19 @@ const up=el('button','appbtn alt','Atualizar biblioteca'),news=el('button','appb
 const stat=t=>{$('#appstat').textContent=t},say=t=>{$('#datamsg').textContent=t};
 const day=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
 let shown='';
+// depois da biblioteca, com que os jogos das outras lojas são comparados
+let othersAt='';
+async function readOthers(){
+  const x=await invoke('other_stores').catch(e=>({jogos:[],avisos:['Não consegui ler as outras lojas: '+e]}));
+  const key=JSON.stringify(x);if(!x||key===othersAt)return;
+  while(othersAt&&inUse())await new Promise(r=>setTimeout(r,500));
+  othersAt=key;E.showOthers(x);
+}
 // redraws only when something changed, so a refresh in the background never interrupts what is being done
 const show=(d,calm)=>{
   const key=JSON.stringify([d.styles,d.games]);
   if(key!==shown){shown=key;d.updated=day(d);E.load(d,calm)}else $('#upd').textContent=day(d);
+  readOthers();
   E.newCovers(); // a cover can reach the disk after its game
 };
 // De quando são os dados da Steam. Refeito de tempos em tempos: com o app aberto, "hoje" vira "ontem"
@@ -1039,6 +1098,7 @@ E.exportSheet=linhas=>invoke('export_sheet',{linhas});
 E.saveTime=(id,time)=>invoke('set_time',{id,time});
 E.searchTimes=name=>invoke('search_times',{name});
 E.timeOf=name=>invoke('time_of',{name});
+E.openOther=(loja,id)=>invoke('open_other',{loja,id});
 E.checkOwned=itens=>invoke('check_owned',{itens});
 E.cover=async(id,wide)=>{const b=await invoke('cover',{id,wide});return b.byteLength?URL.createObjectURL(new Blob([b])):''};
 async function proton(){

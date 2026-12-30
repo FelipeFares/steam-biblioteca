@@ -32,11 +32,17 @@ pub struct Answer {
     pub jogos: Vec<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub tipo: Option<String>,
+    /// The other stores that have a game with this very name...
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub lojas: Vec<String>,
+    /// ...and the ones that have another edition of it.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub edicoes: Vec<String>,
 }
 
 impl Answer {
     fn new(r: &'static str, jogos: Vec<u32>) -> Self {
-        Answer { r, jogos, tipo: None }
+        Answer { r, jogos, ..Default::default() }
     }
 }
 
@@ -166,8 +172,48 @@ fn by_steam(known: &Outside) -> Option<Answer> {
     }
 }
 
+/// Finds many names fast: the same name first and, without one, another edition of the game.
+pub struct Index<T> {
+    whole: HashMap<String, Vec<T>>,
+    game: HashMap<String, Vec<T>>,
+}
+
+impl<T: Clone + PartialEq> Index<T> {
+    pub fn new<'a>(names: impl Iterator<Item = (&'a str, T)>) -> Self {
+        let mut index = Index { whole: HashMap::new(), game: HashMap::new() };
+        for (name, value) in names {
+            let name = Name::new(name);
+            for (map, key) in [(&mut index.whole, name.whole), (&mut index.game, name.game)] {
+                let list: &mut Vec<T> = map.entry(key).or_default();
+                if !list.contains(&value) {
+                    list.push(value.clone());
+                }
+            }
+        }
+        index
+    }
+
+    /// The ones with this very name, and the ones that are another edition of it.
+    pub fn find(&self, name: &str) -> (Vec<T>, Vec<T>) {
+        let name = Name::new(name);
+        let get = |map: &HashMap<String, Vec<T>>, key: &str| if key.is_empty() { vec![] } else { map.get(key).cloned().unwrap_or_default() };
+        let same = get(&self.whole, &name.whole);
+        let other = get(&self.game, &name.game).into_iter().filter(|x| !same.contains(x)).collect();
+        (same, other)
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn the_index_tells_the_same_name_from_another_edition() {
+        let index = Index::new([("Jogo Bom™", 1), ("JOGO BOM: Deluxe Edition", 2), ("Outro", 3), ("Outro", 3), ("???", 4)].into_iter());
+        assert_eq!(index.find("Jogo Bom"), (vec![1], vec![2]));
+        assert_eq!(index.find("Jogo Bom Remastered"), (vec![], vec![1, 2]));
+        assert_eq!(index.find("Outro"), (vec![3], vec![]));
+        assert_eq!(index.find("!!!"), (vec![], vec![]));
+    }
+
     use super::*;
 
     fn library() -> Vec<Owned> {
@@ -201,7 +247,7 @@ mod tests {
     }
 
     fn answer(r: &'static str, jogos: &[u32]) -> Answer {
-        Answer { r, jogos: jogos.into(), tipo: None }
+        Answer { r, jogos: jogos.into(), ..Default::default() }
     }
 
     #[test]
@@ -302,7 +348,7 @@ mod tests {
     fn what_steam_knows_about_the_ones_missing() {
         let steam = |kind: &str, licensed, shown| [(99, Outside { kind: kind.into(), licensed, shown })];
         let dlc = one(by_id(99, "Ori and the Blind Forest - Deluxe Edition"), &steam("dlc", true, false));
-        assert_eq!(dlc, Answer { r: "outro", jogos: vec![], tipo: Some("dlc".into()) });
+        assert_eq!(dlc, Answer { r: "outro", jogos: vec![], tipo: Some("dlc".into()), ..Default::default() });
         assert_eq!(one(by_id(99, "Hades"), &steam("game", true, false)), answer("licenca", &[]));
         assert_eq!(one(by_id(99, "Hades"), &steam("", true, false)), answer("licenca", &[]));
         assert_eq!(one(by_id(99, "Hades"), &steam("game", false, true)), answer("nao", &[]));
