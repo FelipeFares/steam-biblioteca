@@ -15,8 +15,42 @@ Invoke-WebRequest "${from}_pt-BR.msi" -OutFile "$tmp/velho.msi"
 $data = "$env:APPDATA\io.github.felipefares.estantesteam"; $marks = "$data\teste.txt"
 New-Item $data -ItemType Directory -Force | Out-Null; Set-Content $marks 'fica'
 $lnk = @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'))
+# Os textos das janelas de um processo. O instalador já travou duas vezes no CI, sempre na primeira
+# atualização, e não se sabe por quê: quando acontecer de novo, o registro diz o que ele esperava.
+Add-Type @'
+using System; using System.Text; using System.Collections.Generic; using System.Runtime.InteropServices;
+public static class Janelas {
+  delegate bool F(IntPtr h, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumWindows(F f, IntPtr l);
+  [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr p, F f, IntPtr l);
+  [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint p);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder s, int n);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, StringBuilder s, uint f, uint t, out IntPtr r);
+  static string One(IntPtr h) {
+    var c = new StringBuilder(99); GetClassName(h, c, 99); var t = new StringBuilder(999); IntPtr r;
+    var ok = SendMessageTimeout(h, 13, (IntPtr)999, t, 2, 500, out r) != IntPtr.Zero;
+    return (IsWindowVisible(h) ? "visivel " : "oculta  ") + c + ": " + (ok ? t.ToString() : "(nao responde)");
+  }
+  public static List<string> Of(uint id) {
+    var l = new List<string>();
+    EnumWindows((h, x) => { uint p; GetWindowThreadProcessId(h, out p); if (p == id) { l.Add(One(h)); EnumChildWindows(h, (c, y) => { l.Add("    " + One(c)); return true; }, IntPtr.Zero); } return true; }, IntPtr.Zero);
+    return l;
+  }
+}
+'@
 function Run($file, $arguments) {
-  $p = Start-Process $file $arguments -Wait -PassThru
+  $p = Start-Process $file $arguments -PassThru
+  $null = $p.Handle # sem isto o código de saída se perde
+  if (-not $p.WaitForExit(90000)) {
+    Write-Host "TRAVOU $file $arguments"
+    [Janelas]::Of($p.Id) | Out-Host
+    Get-CimInstance Win32_Process | Where-Object { $_.ParentProcessId -eq $p.Id -or $_.Name -like 'estante*' -or $_.Name -like '*uninst*' } | Format-List Name, ProcessId, ParentProcessId, CommandLine | Out-Host
+    $p.Threads | Format-Table Id, ThreadState, WaitReason | Out-Host
+    Get-ChildItem $oldDir, $newDir -ErrorAction Ignore | Format-Table Name, Length, LastWriteTime | Out-Host
+    $p.Kill()
+    throw "$file $arguments não terminou em 90 segundos"
+  }
   if ($p.ExitCode) { throw "$file $arguments terminou com $($p.ExitCode)" }
 }
 function Check($what, $ok) { if ($ok) { "ok     $what" } else { "FALHOU $what"; $script:bad = $true } }
