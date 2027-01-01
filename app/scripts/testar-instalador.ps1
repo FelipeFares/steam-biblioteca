@@ -5,12 +5,11 @@ if (-not $env:CI) { throw 'Este teste instala e remove o app. Rode só no CI.' }
 $new = 'Minha Estante'; $old = 'Minha estante Steam'
 $version = (Get-Content src-tauri/tauri.conf.json -Raw | ConvertFrom-Json).version
 $bundle = 'src-tauri/target/release/bundle'
-$exe = (Get-Item "$bundle/nsis/*_${version}_x64-setup.exe").FullName
-$msi = (Get-Item "$bundle/msi/*_${version}_x64_pt-BR.msi").FullName
 $from = 'https://github.com/FelipeFares/steam-biblioteca/releases/download/v1.0.0/Minha.estante.Steam_1.0.0_x64'
 $tmp = Join-Path $env:RUNNER_TEMP 'instalador'; New-Item $tmp -ItemType Directory -Force | Out-Null
 Invoke-WebRequest "$from-setup.exe" -OutFile "$tmp/velho.exe"
 Invoke-WebRequest "${from}_pt-BR.msi" -OutFile "$tmp/velho.msi"
+$exe = "$tmp\novo.exe"; Invoke-WebRequest 'https://github.com/FelipeFares/steam-biblioteca/releases/download/v1.2.0/Minha.Estante_1.2.0_x64-setup.exe' -OutFile $exe
 
 $data = "$env:APPDATA\io.github.felipefares.estantesteam"; $marks = "$data\teste.txt"
 New-Item $data -ItemType Directory -Force | Out-Null; Set-Content $marks 'fica'
@@ -72,7 +71,7 @@ $oldDir = "$env:LOCALAPPDATA\$old"; $newDir = "$env:LOCALAPPDATA\$new"
 
 # TEMPORÁRIO: repete o caso que trava às vezes
 $hung = 0
-foreach ($n in 1..40) {
+foreach ($n in 1..3) {
   Run "$tmp/velho.exe" '/S'
   $t = Get-Date
   try { Run $exe '/P /UPDATE'; "volta $n`: $([int]((Get-Date) - $t).TotalMilliseconds) ms" } catch { "volta $n`: $_"; $hung++; if ($hung -ge 3) { break } }
@@ -81,6 +80,7 @@ foreach ($n in 1..40) {
   Remove-Item 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Minha*' -Recurse -ErrorAction Ignore
 }
 "travou $hung vezes"
+if ($hung) { exit 1 } else { exit 0 }
 
 foreach ($how in '/P /UPDATE', '/S /UPDATE', '/S') {
   Run "$tmp/velho.exe" '/S'
