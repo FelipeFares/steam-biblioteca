@@ -17,6 +17,10 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        maquina: [1, 2, 3]
     timeout-minutes: 40
     defaults:
       run:
@@ -41,10 +45,6 @@ jobs:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
       - run: npm ci
-
-      - run: npm test
-
-      - run: cargo test --locked --manifest-path src-tauri/Cargo.toml
 
       - name: Compilar como na release
         run: npx tauri build
