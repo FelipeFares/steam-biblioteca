@@ -158,10 +158,13 @@ impl Twins {
     }
 
     fn find(&self, g: &lojas::Game) -> Option<u32> {
+        // "Jogo Classic Complete", from 1997, is not the one of 2013 with the same name. The other way
+        // around is a new edition of an old game: "Definitive", "Remastered".
+        let remade = |id| matches!((g.y, self.years.get(&id)), (Some(there), Some(Some(here))) if here - there >= 3);
         // what the store itself says comes before the names
         let by_name = |name: &str| {
             let (same, edition) = self.names.find(name);
-            same.into_iter().chain(edition)
+            same.into_iter().chain(edition.into_iter().filter(|id| !remade(*id)))
         };
         // "DOOM (2016)" is the DOOM that Steam has only if that one is from 2016 too
         let by_year = || owned::with_year(&g.n).and_then(|(name, year)| by_name(name).find(|id| self.years[id] == Some(year)));
@@ -920,6 +923,10 @@ mod tests {
         assert_eq!(twins.find(&known["gog"][1]), Some(2));
         let named = |n: &str| twins.find(&game("epic", "x", n, vec![]));
         assert_eq!((named("Refeito (2016)"), named("Antigo (2016)"), named("Refeito: Legacy Edition")), (Some(3), None, Some(3)));
+        // the first game, and not the one made again years later; a newer edition of the same one
+        let from = |n: &str, y| twins.find(&lojas::Game { y: Some(y), ..game("gog", "x", n, vec![]) });
+        assert_eq!((from("Refeito Classic Complete", 1997), from("Refeito Classic Complete", 2014)), (None, Some(3)));
+        assert_eq!((from("Antigo Remastered", 2013), from("Refeito", 1997)), (Some(4), Some(3)));
         let names: Vec<_> = only_elsewhere(known, &twins).into_iter().map(|g| g.name).collect();
         assert_eq!(names, ["Só fora", "Só na GOG"]);
     }

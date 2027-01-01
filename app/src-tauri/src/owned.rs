@@ -178,13 +178,12 @@ fn by_steam(known: &Outside) -> Option<Answer> {
 
 /// The name without the edition and the notes in brackets that the stores add to it, for two stores
 /// that sell the same game in different editions. Wider than `clean`, which also decides what is
-/// searched on HowLongToBeat. A year in brackets stays, and so does "Classic": they may be telling
-/// the first game from the one made again years later.
+/// searched on HowLongToBeat. A year in brackets stays: it may be telling two games apart.
 fn base(name: &str) -> String {
     static CUTS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
         [
             r"(?i)(\S)\s*[(\[][^)\]]*[^\d)\]][^)\]]*[)\]]\s*$",
-            r"(?i)(\S)[\s:,–—-]+(?:the\s+)?(?:(?:legacy|complete|sovereign|extended|enhanced(?:\s+plus)?|final|expanded|digital|launch|royal|platinum|gold|deluxe|ultimate|definitive|special|standard|premium)\s+)+(?:edition|cut|pack|collection|complete)\s*$",
+            r"(?i)(\S)[\s:,–—-]+(?:the\s+)?(?:(?:legacy|complete|sovereign|extended|enhanced(?:\s+plus)?|final|classic|expanded|digital|launch|royal|platinum|gold|deluxe|ultimate|definitive|special|standard|premium)\s+)+(?:edition|cut|pack|collection|complete)\s*$",
             r"(?i)(\S)[\s:,–—-]+(?:\d+\s+year\s+celebration|re-?elected)\s*$",
         ]
         .map(|r| Regex::new(r).unwrap())
@@ -254,13 +253,13 @@ mod tests {
         let index = Index::new([("Jogo Bom", 1), ("Outro: Extended Edition", 2), ("Final Cut", 3), ("Edition", 4)].into_iter());
         for end in [
             " - The Final Cut", ": Legacy Edition", " The Complete Edition", ": 20 Year Celebration", ": Re-Elected", " Sovereign Edition",
-            " Enhanced Plus Edition", " Complete Pack", " (DKO)", " (Beta)", ": Legacy Edition [Beta]", " Deluxe",
+            " Enhanced Plus Edition", " Complete Pack", " Classic Complete", " (DKO)", " (Beta)", ": Legacy Edition [Beta]", " Deluxe",
         ] {
             assert_eq!(index.find(&format!("Jogo Bom{end}")), (vec![], vec![1]), "{end}");
         }
         assert_eq!(index.find("Outro"), (vec![], vec![2]));
         // other games, or the whole name
-        for name in ["Jogo Bom 2", "Jogo Bom Racing Pack", "Jogo Bom (2016)", "Jogo Bom Classic Complete", "Jogo Bom Classic Edition", "Jogo Bom: Collection of Tales", "Jogo"] {
+        for name in ["Jogo Bom 2", "Jogo Bom Racing Pack", "Jogo Bom (2016)", "Jogo Bom: Collection of Tales", "Jogo"] {
             assert_eq!(index.find(name), (vec![], vec![]), "{name}");
         }
         assert_eq!((index.find("Final Cut").0, index.find("Edition").0), (vec![3], vec![4]));
