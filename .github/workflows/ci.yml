@@ -97,9 +97,6 @@ jobs:
       - name: Abrir o app
         run: ./scripts/testar-appimage.sh "$RUNNER_TEMP/tela.png"
 
-      - if: failure()
-        run: ./scripts/diag.sh
-
       - uses: actions/upload-artifact@v7
         if: always()
         with:
