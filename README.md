@@ -8,7 +8,7 @@ O que o app mostra:
 - os seus jogos divididos em 21 estilos (soulslike/metroidvania, roguelike, JRPG, estratégia...), com a nota média e a campanha típica de cada um;
 - **Já tenho?**: antes de comprar, você cola uma lista copiada da loja da Steam, e ele diz quais jogos já estão na sua biblioteca, na da família ou nas suas outras lojas;
 - **Novos na estante**: os jogos que acabaram de chegar, com a duração e botões para dizer em um clique o que fazer com cada um;
-- **O que jogo hoje?**: você diz quanto tempo tem, e ele sugere três jogos, com o motivo de cada um: dois do seu gosto e um para variar;
+- **O que jogo hoje?**: você diz quanto tempo tem, e ele sugere três jogos, com o motivo de cada um: dois do seu gosto e um para variar. Dá para pedir só os que rodam bem no Steam Deck;
 - **Quase lá**: os jogos que você começou e não terminou, com quanto falta e há quanto tempo estão parados;
 - uma revisão rápida dos jogos que você já abriu, para dizer com um clique se zerou, largou ou ainda joga;
 - **Completar durações**: passa pelos jogos sem tempo de campanha, um por vez, já com os resultados do HowLongToBeat para escolher com um clique;

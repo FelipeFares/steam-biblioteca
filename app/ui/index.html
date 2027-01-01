@@ -265,6 +265,7 @@ footer p{max-width:80ch}
   <div class="hojebar">
     <label>Estilo<select id="hojes"></select></label>
     <label class="check"><input type="checkbox" id="hojen">Incluir jogos sem nota no Metacritic</label>
+    <label class="check" id="hojedl" hidden><input type="checkbox" id="hojed">Só os que rodam bem no Steam Deck</label>
     <button class="btn" id="hojeo" type="button">Outros três</button>
   </div>
   <p class="appmsg" id="hojemsg" role="status"></p>
@@ -396,7 +397,7 @@ const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace(
 const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
 // Os filtros da lista completa, que valem só para ela. `style`, do mapa e dos estilos, vale para o app inteiro
 const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',loja:'',page:0};
-const st={...NOFILTER,novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,style:-1,sort:'mc',pick:'curtos',quase:'falta'};
+const st={...NOFILTER,novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,hojeDeck:false,style:-1,sort:'mc',pick:'curtos',quase:'falta'};
 let S=[],G=[],pts=[];
 let X=[],also=new Map(); // os jogos que só a Epic e a GOG têm; e, dos da Steam, quais elas também têm
 const every=()=>X.length?[...G,...X]:G,byId=id=>G.find(g=>g.i===id)||X.find(g=>g.i===id);
@@ -907,22 +908,25 @@ const TIMES=[[4,'Uma noite (até 4 h)','cabe numa noite'],[12,'Um fim de semana 
 const seen=new Set();
 let today={picks:[],left:0};
 const dayKey=()=>{const d=new Date();return [d.getFullYear(),d.getMonth()+1,d.getDate()].join('-')};
+// sem nenhuma nota do ProtonDB ainda, a opção não aparece nem vale
+const onDeck=()=>st.hojeDeck&&E.proton.size>0;
 function hojePick(){
-  today=Escolha.choose(G,M,S.length,{max:st.hojeMax,style:st.hojeStyle,noScore:st.hojeNoScore,day:dayKey(),seen});
+  today=Escolha.choose(G,M,S.length,{max:st.hojeMax,style:st.hojeStyle,noScore:st.hojeNoScore,day:dayKey(),seen,fits:onDeck()?g=>Proton.group(E.proton.get(g.i))==='bem':null});
 }
 function why({g,want,change}){
   const w=[],style=low(S[g.s][1]),h=G.reduce((a,x)=>a+(x.s===g.s?x.p:0),0),t=TIMES.find(x=>x[0]===st.hojeMax);
   if(want)w.push('Você marcou como “Quero jogar”');
   if(change)w.push('Para variar: você joga menos '+style);
   else if(h>=1)w.push(`Você já jogou ${fmtH(h)} de ${style}`);
+  if(onDeck())w.push(`Roda bem no Steam Deck: ${Proton.name(E.proton.get(g.i))} no ProtonDB`);
   if(t&&t[2])w.push(`Termina em ${fmtH(g.h)}: ${t[2]}`);
   return w;
 }
 function hojeDraw(){
   $('#hojet').innerHTML=TIMES.map(t=>`<button class="chip" type="button" data-t="${t[0]??''}" aria-pressed="${st.hojeMax===t[0]}">${t[1]}</button>`).join('');
-  $('#hojes').value=st.hojeStyle;$('#hojen').checked=st.hojeNoScore;
+  $('#hojes').value=st.hojeStyle;$('#hojen').checked=st.hojeNoScore;$('#hojed').checked=st.hojeDeck;$('#hojedl').hidden=!E.proton.size;
   paint($('#hojep'),today.picks.map(x=>card(x.g,why(x))).join(''));
-  $('#hojemsg').textContent=today.picks.length?'':seen.size?'Você já viu todas as opções. Clique para recomeçar.':E.searching&&G.some(g=>g.b)?WAIT:'Nenhum jogo combina com essas escolhas. Tente mais tempo ou outro estilo.';
+  $('#hojemsg').textContent=today.picks.length?'':seen.size?'Você já viu todas as opções. Clique para recomeçar.':E.searching&&G.some(g=>g.b)?WAIT:'Nenhum jogo combina com essas escolhas. Tente mais tempo ou outro estilo'+(onDeck()?', ou desmarque o Steam Deck.':'.');
   $('#hojeo').textContent=!today.picks.length&&seen.size?'Recomeçar':'Outros três';
   $('#hojeo').disabled=!today.picks.length&&!seen.size;
   const n=Escolha.toReview(G,M).length;
@@ -936,6 +940,7 @@ const hojeNew=()=>{seen.clear();hojePick();save();hojeDraw()};
 $('#hojet').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;st.hojeMax=b.dataset.t?+b.dataset.t:null;hojeNew();$(`#hojet [data-t="${b.dataset.t}"]`).focus()};
 $('#hojes').onchange=e=>{st.hojeStyle=+e.target.value;hojeNew()};
 $('#hojen').onchange=e=>{st.hojeNoScore=e.target.checked;hojeNew()};
+$('#hojed').onchange=e=>{st.hojeDeck=e.target.checked;hojeNew()};
 $('#hojeo').onclick=()=>{if(today.picks.length)for(const x of today.picks)seen.add(x.g.i);else seen.clear();hojePick();hojeDraw()};
 
 // Quase lá: o que já foi começado, e quanto falta

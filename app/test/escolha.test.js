@@ -107,3 +107,9 @@ test('há quanto tempo o jogo está parado', () => {
   assert.deepEqual([ago(2026, 11, 20), ago(2026, 7, 1), ago(2025, 12, 29), ago(2023, 1, 5)], ['Parado há 1 mês', 'Parado há 5 meses', 'Parado há 1 ano', 'Parado há 3 anos']);
   assert.equal(ago(2026, 12, 30), 'Você jogou hoje'); // relógio adiantado
 });
+
+test('só sugere o que passa na condição pedida', () => {
+  const all = Array.from({ length: 6 }, () => game()), ok = new Set([all[1].i, all[4].i]);
+  assert.deepEqual(new Set(ids(E.choose(all, new Map(), 1, opts({ fits: g => ok.has(g.i) })))), ok);
+  assert.equal(ids(E.choose(all, new Map(), 1, opts({ fits: null }))).length, 3);
+});

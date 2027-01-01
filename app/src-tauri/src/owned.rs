@@ -1,8 +1,10 @@
 //! "Já tenho?": looks for pasted games in the library, by app id or, without one, by name.
 
 use crate::{hltb::clean, steam::Outside};
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
+use std::sync::LazyLock;
 
 /// One pasted game. A name typed by hand, or copied from a page without links, has no id.
 #[derive(Deserialize)]
@@ -16,6 +18,8 @@ pub struct Asked {
 pub struct Owned {
     pub i: u32,
     pub n: String,
+    #[serde(default)]
+    pub y: Option<i32>,
 }
 
 /// What the app knows about a pasted game. `r` is one of:
@@ -172,6 +176,36 @@ fn by_steam(known: &Outside) -> Option<Answer> {
     }
 }
 
+/// The name without the edition and the notes in brackets that the stores add to it, for two stores
+/// that sell the same game in different editions. Wider than `clean`, which also decides what is
+/// searched on HowLongToBeat. A year in brackets stays: it may be telling two games apart.
+fn base(name: &str) -> String {
+    static CUTS: LazyLock<[Regex; 3]> = LazyLock::new(|| {
+        [
+            r"(?i)(\S)\s*[(\[][^)\]]*[^\d)\]][^)\]]*[)\]]\s*$",
+            r"(?i)(\S)[\s:,–—-]+(?:the\s+)?(?:(?:legacy|complete|sovereign|extended|enhanced(?:\s+plus)?|final|classic|expanded|digital|launch|royal|platinum|gold|deluxe|ultimate|definitive|special|standard|premium)\s+)+(?:edition|cut|pack|collection|complete)\s*$",
+            r"(?i)(\S)[\s:,–—-]+(?:\d+\s+year\s+celebration|re-?elected)\s*$",
+        ]
+        .map(|r| Regex::new(r).unwrap())
+    });
+    let mut name = name.to_string();
+    // one may come after the other: "Game: Legacy Edition (Beta)"
+    loop {
+        let less = clean(&CUTS.iter().fold(name.clone(), |n, cut| cut.replace(&n, "$1").to_string()));
+        if less == name || less.is_empty() {
+            return name;
+        }
+        name = less;
+    }
+}
+
+/// "DOOM (2016)" in two: the name and the year.
+pub fn with_year(name: &str) -> Option<(&str, i32)> {
+    let (game, year) = name.trim().strip_suffix(')')?.rsplit_once('(')?;
+    let year = year.parse().ok().filter(|y| (1970..2100).contains(y))?;
+    Some((game.trim(), year)).filter(|(game, _)| !game.is_empty())
+}
+
 /// Finds many names fast: the same name first and, without one, another edition of the game.
 pub struct Index<T> {
     whole: HashMap<String, Vec<T>>,
@@ -182,8 +216,8 @@ impl<T: Clone + PartialEq> Index<T> {
     pub fn new<'a>(names: impl Iterator<Item = (&'a str, T)>) -> Self {
         let mut index = Index { whole: HashMap::new(), game: HashMap::new() };
         for (name, value) in names {
-            let name = Name::new(name);
-            for (map, key) in [(&mut index.whole, name.whole), (&mut index.game, name.game)] {
+            let (whole, game) = (Name::new(name).whole, Name::new(&base(name)).game);
+            for (map, key) in [(&mut index.whole, whole), (&mut index.game, game)] {
                 let list: &mut Vec<T> = map.entry(key).or_default();
                 if !list.contains(&value) {
                     list.push(value.clone());
@@ -195,10 +229,10 @@ impl<T: Clone + PartialEq> Index<T> {
 
     /// The ones with this very name, and the ones that are another edition of it.
     pub fn find(&self, name: &str) -> (Vec<T>, Vec<T>) {
-        let name = Name::new(name);
+        let (whole, game) = (Name::new(name).whole, Name::new(&base(name)).game);
         let get = |map: &HashMap<String, Vec<T>>, key: &str| if key.is_empty() { vec![] } else { map.get(key).cloned().unwrap_or_default() };
-        let same = get(&self.whole, &name.whole);
-        let other = get(&self.game, &name.game).into_iter().filter(|x| !same.contains(x)).collect();
+        let same = get(&self.whole, &whole);
+        let other = get(&self.game, &game).into_iter().filter(|x| !same.contains(x)).collect();
         (same, other)
     }
 }
@@ -212,6 +246,31 @@ mod tests {
         assert_eq!(index.find("Jogo Bom Remastered"), (vec![], vec![1, 2]));
         assert_eq!(index.find("Outro"), (vec![3], vec![]));
         assert_eq!(index.find("!!!"), (vec![], vec![]));
+    }
+
+    #[test]
+    fn the_index_knows_the_editions_of_the_other_stores() {
+        let index = Index::new([("Jogo Bom", 1), ("Outro: Extended Edition", 2), ("Final Cut", 3), ("Edition", 4)].into_iter());
+        for end in [
+            " - The Final Cut", ": Legacy Edition", " The Complete Edition", ": 20 Year Celebration", ": Re-Elected", " Sovereign Edition",
+            " Enhanced Plus Edition", " Complete Pack", " Classic Complete", " (DKO)", " (Beta)", ": Legacy Edition [Beta]", " Deluxe",
+        ] {
+            assert_eq!(index.find(&format!("Jogo Bom{end}")), (vec![], vec![1]), "{end}");
+        }
+        assert_eq!(index.find("Outro"), (vec![], vec![2]));
+        // other games, or the whole name
+        for name in ["Jogo Bom 2", "Jogo Bom Racing Pack", "Jogo Bom (2016)", "Jogo Bom: Collection of Tales", "Jogo"] {
+            assert_eq!(index.find(name), (vec![], vec![]), "{name}");
+        }
+        assert_eq!((index.find("Final Cut").0, index.find("Edition").0), (vec![3], vec![4]));
+    }
+
+    #[test]
+    fn a_year_is_told_apart_from_the_name() {
+        assert_eq!(with_year("DOOM (2016)"), Some(("DOOM", 2016)));
+        for name in ["DOOM", "DOOM (Beta)", "(2016)", "FIFA 20 (20)", "2016"] {
+            assert_eq!(with_year(name), None, "{name}");
+        }
     }
 
     use super::*;
@@ -229,7 +288,7 @@ mod tests {
             (90, "DARK SOULS™ III"),
             (100, "The Last of Us™ Part I"),
         ]
-        .map(|(i, n)| Owned { i, n: n.into() })
+        .map(|(i, n)| Owned { i, n: n.into(), y: None })
         .into()
     }
 
@@ -315,7 +374,7 @@ mod tests {
             (3, "UNCHARTED™: Legacy of Thieves Collection"),
             (4, "GWENT: Rogue Mage"),
         ]
-        .map(|(i, n)| Owned { i, n: n.into() });
+        .map(|(i, n)| Owned { i, n: n.into(), y: None });
         let ask = |n: &str| check(&[by_name(n)], &library, &HashMap::new()).remove(0);
         assert_eq!(ask("The Last of Us™ Parte I"), answer("tem", &[1]));
         assert_eq!(ask("The Last of Us™ Parte II Remastered"), answer("tem", &[2]));
@@ -328,7 +387,7 @@ mod tests {
     #[test]
     fn the_closest_of_the_series_is_the_one_shown() {
         let library = [(1, "Dying Light"), (2, "Dying Light 2: Reloaded Edition"), (3, "The Witcher: Enhanced Edition"), (4, "The Witcher 3: Wild Hunt"), (5, "The Last Game")]
-            .map(|(i, n)| Owned { i, n: n.into() });
+            .map(|(i, n)| Owned { i, n: n.into(), y: None });
         let ask = |n: &str| check(&[by_name(n)], &library, &HashMap::new()).remove(0);
         assert_eq!(ask("Dying Light 2 Stay Human: Reloaded Edition"), answer("parecido", &[2])); // more words in the middle
         assert_eq!(ask("The Witcher 3: Wild Hunt — Songs of the Past"), answer("parecido", &[4]));
@@ -339,7 +398,7 @@ mod tests {
     #[test]
     fn another_game_with_the_same_name_is_a_doubt_and_not_an_edition() {
         // Prey (2006) and Prey (2017) are different games
-        let library = [Owned { i: 480490, n: "Prey".into() }];
+        let library = [Owned { i: 480490, n: "Prey".into(), y: None }];
         let both = check(&[by_id(3970, "PREY"), by_id(480490, "Prey")], &library, &HashMap::new());
         assert_eq!(both, [answer("parecido", &[480490]), answer("tem", &[480490])]);
     }
