@@ -41,6 +41,8 @@ struct Progress {
     etapa: String,
     feito: usize,
     total: usize,
+    /// Goes after the numbers, when there is more to tell.
+    dica: &'static str,
 }
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -63,7 +65,20 @@ fn write_json<T: Serialize>(p: &PathBuf, v: &T) -> Result<(), String> {
 }
 
 fn say(app: &AppHandle, etapa: &str, feito: usize, total: usize) {
-    let _ = app.emit("progresso", Progress { etapa: etapa.into(), feito, total });
+    let _ = app.emit("progresso", Progress { etapa: etapa.into(), feito, total, dica: "" });
+}
+
+/// The search for the times, at the game `n`: the library comes first, and then the games that only the
+/// other stores have, each part with its own count.
+fn searching(n: usize, library: usize, total: usize) -> Progress {
+    let (etapa, feito, total) = if n < library {
+        ("Buscando a duração dos jogos", n, library)
+    } else {
+        ("Buscando a duração dos jogos da Epic e da GOG", n - library, total - library)
+    };
+    // a few games that have just arrived end before anyone reads this
+    let dica = if total > BATCH { ". É só na primeira vez; se fechar, continua de onde parou." } else { "" };
+    Progress { etapa: etapa.into(), feito, total, dica }
 }
 
 /// The games as last built, or null before the first refresh.
@@ -216,6 +231,7 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
     let mut cache: Times = read_json(&cache_path);
     cache.retain(|_, v| !v.as_ref().is_some_and(|e| e.error == Some(true)));
     let mut todo = to_search(&games, &cache, &before, alone);
+    let library = todo.len();
     todo.extend(to_search(&elsewhere, &cache, &before, alone));
     let mut left = 0;
     if !todo.is_empty() {
@@ -232,14 +248,16 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
         let at = AtomicUsize::new(0);
         let mut site = Patient {
             client: hltb::Client::new()?,
-            tell: |why: String| say(app, &why, at.load(Ordering::SeqCst), total),
+            tell: |why: String| {
+                let _ = app.emit("progresso", Progress { etapa: why, dica: "", ..searching(at.load(Ordering::SeqCst), library, total) });
+            },
             gap: || Duration::from_millis(if config::load(&dir).slow { SLOW_GAP } else { GAP }),
             slowed: Duration::ZERO,
             failures: 0,
         };
         let start = |n: usize| {
             at.store(n, Ordering::SeqCst);
-            say(app, "Buscando duração dos jogos", n, total);
+            let _ = app.emit("progresso", searching(n, library, total));
         };
         let done = |n: usize, id: u32, e: Option<hltb::Entry>| {
             if let Some(e) = e {
@@ -935,6 +953,21 @@ mod tests {
         let ids = |alone| to_search(&games, &times, &before, alone).iter().map(|g| g.id).collect::<Vec<_>>();
         assert_eq!(ids(false), [20, 30]);
         assert_eq!(ids(true), [30]);
+    }
+
+    #[test]
+    fn the_search_tells_which_games_it_is_at() {
+        let line = |n, library, total| {
+            let p = searching(n, library, total);
+            (p.etapa.ends_with("da Epic e da GOG"), p.feito, p.total, !p.dica.is_empty())
+        };
+        assert_eq!(line(0, 40, 690), (false, 0, 40, true));
+        assert_eq!(line(39, 40, 690), (false, 39, 40, true));
+        assert_eq!(line(40, 40, 690), (true, 0, 650, true));
+        assert_eq!(line(689, 40, 690), (true, 649, 650, true));
+        // only one of the two, and few games
+        assert_eq!(line(2, 3, 3), (false, 2, 3, false));
+        assert_eq!(line(1, 0, 2), (true, 1, 2, false));
     }
 
     #[test]

@@ -1141,7 +1141,7 @@ async function bring(d,calm){
 const watch=Compras.watcher();
 let running=false,by='',searching=false,again=false;
 E.searching=true; // ao abrir, sempre começa uma busca
-T.event.listen('progresso',ev=>{const p=ev.payload;searching=p.total>0;if(searching)stat(`${p.etapa}: ${p.feito} de ${p.total}`);else if(by!=='sozinha')stat(p.etapa+'…')});
+T.event.listen('progresso',ev=>{const p=ev.payload;searching=p.total>0;if(searching)stat(`${p.etapa}: ${p.feito} de ${p.total}${p.dica}`);else if(by!=='sozinha')stat(p.etapa+'…')});
 // o que chega no meio da busca nunca interrompe quem está usando o app
 T.event.listen('biblioteca',ev=>{if(!early){early=true;askProton()}invoke('load_games').then(d=>d&&bring(d,ev.payload||by!=='botao'),console.warn)});
 async function refresh(how){
