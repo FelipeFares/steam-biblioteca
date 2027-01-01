@@ -2,6 +2,14 @@
 
 O que mudou em cada versão. A parte de cada uma vai para o texto da release no GitHub: sem ela, a versão não é publicada.
 
+## 1.2.0
+
+### Melhorias
+
+- **O que jogo hoje?** tem a opção "Só os que rodam bem no Steam Deck", que usa as notas do ProtonDB.
+- O app reconhece mais edições, na Epic e na GOG, de um jogo que você tem na Steam, como "Legacy Edition", "The Final Cut" e "The Complete Edition": ele aparece uma vez só na lista, com o aviso "Também na Epic" ou "na GOG".
+- Enquanto busca as durações, o app diz quando são as dos jogos da Epic e da GOG, que isso é só na primeira vez e que ele continua de onde parou se você fechar.
+
 ## 1.1.1
 
 ### Melhorias

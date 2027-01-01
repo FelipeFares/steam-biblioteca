@@ -38,12 +38,14 @@
     return ((h ^ (h >>> 13)) >>> 0) / 4294967296;
   }
 
-  // o: {max: hours or null, style: index or -1, noScore: bool, day: string, seen: Set of ids}
+  // o: {max: hours or null, style: index or -1, noScore: bool, day: string, seen: Set of ids,
+  //     fits: a test that the game must also pass, or null}
   function choose(games, marks, nStyles, o) {
     const t = taste(games, marks, nStyles), known = usual(t);
     const pool = games.filter(g => {
       if (!candidate(g, marks) || o.seen?.has(g.i)) return false;
       if (o.style >= 0 && g.s !== o.style) return false;
+      if (o.fits && !o.fits(g)) return false;
       // the time that HowLongToBeat gives a multiplayer game is not how long it takes to finish
       if (o.max && (g.mu || !(g.h && g.h <= o.max))) return false;
       return g.mc || statusOf(g, marks) === 'quero' || (o.noScore && g.st);

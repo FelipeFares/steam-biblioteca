@@ -41,6 +41,8 @@ struct Progress {
     etapa: String,
     feito: usize,
     total: usize,
+    /// Goes after the numbers, when there is more to tell.
+    dica: &'static str,
 }
 
 fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -63,7 +65,20 @@ fn write_json<T: Serialize>(p: &PathBuf, v: &T) -> Result<(), String> {
 }
 
 fn say(app: &AppHandle, etapa: &str, feito: usize, total: usize) {
-    let _ = app.emit("progresso", Progress { etapa: etapa.into(), feito, total });
+    let _ = app.emit("progresso", Progress { etapa: etapa.into(), feito, total, dica: "" });
+}
+
+/// The search for the times, at the game `n`: the library comes first, and then the games that only the
+/// other stores have, each part with its own count.
+fn searching(n: usize, library: usize, total: usize) -> Progress {
+    let (etapa, feito, total) = if n < library {
+        ("Buscando a duração dos jogos", n, library)
+    } else {
+        ("Buscando a duração dos jogos da Epic e da GOG", n - library, total - library)
+    };
+    // a few games that have just arrived end before anyone reads this
+    let dica = if total > BATCH { ". É só na primeira vez; se fechar, continua de onde parou." } else { "" };
+    Progress { etapa: etapa.into(), feito, total, dica }
 }
 
 /// The games as last built, or null before the first refresh.
@@ -133,19 +148,27 @@ fn to_search<'a>(games: &'a [steam::Game], times: &Times, before: &HashSet<u32>,
 
 /// The Steam library, to find in it the games of the other stores.
 struct Twins {
-    ids: HashSet<u32>,
+    years: HashMap<u32, Option<i32>>,
     names: owned::Index<u32>,
 }
 
 impl Twins {
-    fn new<'a>(library: impl Iterator<Item = (&'a str, u32)> + Clone) -> Self {
-        Twins { ids: library.clone().map(|(_, id)| id).collect(), names: owned::Index::new(library) }
+    fn new<'a>(library: impl Iterator<Item = (&'a str, u32, Option<i32>)> + Clone) -> Self {
+        Twins { years: library.clone().map(|(_, id, year)| (id, year)).collect(), names: owned::Index::new(library.map(|(name, id, _)| (name, id))) }
     }
 
     fn find(&self, g: &lojas::Game) -> Option<u32> {
+        // "Jogo Classic Complete", from 1997, is not the one of 2013 with the same name. The other way
+        // around is a new edition of an old game: "Definitive", "Remastered".
+        let remade = |id| matches!((g.y, self.years.get(&id)), (Some(there), Some(Some(here))) if here - there >= 3);
         // what the store itself says comes before the names
-        let (same, edition) = self.names.find(&g.n);
-        g.steam.iter().copied().find(|id| self.ids.contains(id)).or_else(|| same.into_iter().chain(edition).next())
+        let by_name = |name: &str| {
+            let (same, edition) = self.names.find(name);
+            same.into_iter().chain(edition.into_iter().filter(|id| !remade(*id)))
+        };
+        // "DOOM (2016)" is the DOOM that Steam has only if that one is from 2016 too
+        let by_year = || owned::with_year(&g.n).and_then(|(name, year)| by_name(name).find(|id| self.years[id] == Some(year)));
+        g.steam.iter().copied().find(|id| self.years.contains_key(id)).or_else(|| by_name(&g.n).next()).or_else(by_year)
     }
 }
 
@@ -182,7 +205,7 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
             let elsewhere = if alone { vec![] } else {
                 let mut known: lojas::Known = read_json(&d.join("lojas.json"));
                 lojas::update(&mut known, &lojas::Places::of_this_pc());
-                only_elsewhere(known, &Twins::new(games.iter().map(|g| (g.name.as_str(), g.id))))
+                only_elsewhere(known, &Twins::new(games.iter().map(|g| (g.name.as_str(), g.id, g.year))))
             };
             (games, elsewhere, ts)
         })
@@ -211,6 +234,7 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
     let mut cache: Times = read_json(&cache_path);
     cache.retain(|_, v| !v.as_ref().is_some_and(|e| e.error == Some(true)));
     let mut todo = to_search(&games, &cache, &before, alone);
+    let library = todo.len();
     todo.extend(to_search(&elsewhere, &cache, &before, alone));
     let mut left = 0;
     if !todo.is_empty() {
@@ -227,14 +251,16 @@ async fn run_refresh(app: &AppHandle, alone: bool) -> Result<Value, String> {
         let at = AtomicUsize::new(0);
         let mut site = Patient {
             client: hltb::Client::new()?,
-            tell: |why: String| say(app, &why, at.load(Ordering::SeqCst), total),
+            tell: |why: String| {
+                let _ = app.emit("progresso", Progress { etapa: why, dica: "", ..searching(at.load(Ordering::SeqCst), library, total) });
+            },
             gap: || Duration::from_millis(if config::load(&dir).slow { SLOW_GAP } else { GAP }),
             slowed: Duration::ZERO,
             failures: 0,
         };
         let start = |n: usize| {
             at.store(n, Ordering::SeqCst);
-            say(app, "Buscando duração dos jogos", n, total);
+            let _ = app.emit("progresso", searching(n, library, total));
         };
         let done = |n: usize, id: u32, e: Option<hltb::Entry>| {
             if let Some(e) = e {
@@ -486,7 +512,7 @@ async fn other_stores(app: AppHandle) -> Result<Others, String> {
             write_json(&path, &known)?;
         }
         let library = saved(&dir).games;
-        let twins = Twins::new(library.iter().map(|g| (g.n.as_str(), g.i)));
+        let twins = Twins::new(library.iter().map(|g| (g.n.as_str(), g.i, g.y)));
         let times: Times = read_json(&dir.join("hltb.json"));
         let other = |jogo: lojas::Game| {
             let i = jogo.number();
@@ -889,12 +915,18 @@ mod tests {
     #[test]
     fn times_are_searched_once_for_what_steam_does_not_have() {
         let game = |loja: &str, id: &str, n: &str, steam: Vec<u32>| lojas::Game { loja: loja.into(), id: id.into(), n: n.into(), steam, ..Default::default() };
-        let twins = Twins::new([("Jogo Um", 1), ("Outro nome", 2)].into_iter());
+        let twins = Twins::new([("Jogo Um", 1, None), ("Outro nome", 2, None), ("Refeito", 3, Some(2016)), ("Antigo", 4, Some(1993))].into_iter());
         let known = lojas::Known::from([
             ("epic".into(), vec![game("epic", "a", "JOGO UM", vec![]), game("epic", "b", "Só fora", vec![])]),
             ("gog".into(), vec![game("gog", "c", "só fora", vec![]), game("gog", "d", "Pelo número", vec![9, 2]), game("gog", "e", "Só na GOG", vec![9])]),
         ]);
         assert_eq!(twins.find(&known["gog"][1]), Some(2));
+        let named = |n: &str| twins.find(&game("epic", "x", n, vec![]));
+        assert_eq!((named("Refeito (2016)"), named("Antigo (2016)"), named("Refeito: Legacy Edition")), (Some(3), None, Some(3)));
+        // the first game, and not the one made again years later; a newer edition of the same one
+        let from = |n: &str, y| twins.find(&lojas::Game { y: Some(y), ..game("gog", "x", n, vec![]) });
+        assert_eq!((from("Refeito Classic Complete", 1997), from("Refeito Classic Complete", 2014)), (None, Some(3)));
+        assert_eq!((from("Antigo Remastered", 2013), from("Refeito", 1997)), (Some(4), Some(3)));
         let names: Vec<_> = only_elsewhere(known, &twins).into_iter().map(|g| g.name).collect();
         assert_eq!(names, ["Só fora", "Só na GOG"]);
     }
@@ -928,6 +960,21 @@ mod tests {
         let ids = |alone| to_search(&games, &times, &before, alone).iter().map(|g| g.id).collect::<Vec<_>>();
         assert_eq!(ids(false), [20, 30]);
         assert_eq!(ids(true), [30]);
+    }
+
+    #[test]
+    fn the_search_tells_which_games_it_is_at() {
+        let line = |n, library, total| {
+            let p = searching(n, library, total);
+            (p.etapa.ends_with("da Epic e da GOG"), p.feito, p.total, !p.dica.is_empty())
+        };
+        assert_eq!(line(0, 40, 690), (false, 0, 40, true));
+        assert_eq!(line(39, 40, 690), (false, 39, 40, true));
+        assert_eq!(line(40, 40, 690), (true, 0, 650, true));
+        assert_eq!(line(689, 40, 690), (true, 649, 650, true));
+        // only one of the two, and few games
+        assert_eq!(line(2, 3, 3), (false, 2, 3, false));
+        assert_eq!(line(1, 0, 2), (true, 1, 2, false));
     }
 
     #[test]
