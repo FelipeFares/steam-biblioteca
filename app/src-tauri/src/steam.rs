@@ -342,7 +342,7 @@ pub fn steam_path(chosen: Option<&Path>) -> Result<PathBuf, String> {
             return Ok(p);
         }
     }
-    Err("Não encontrei a Steam neste computador.".into())
+    Err("Não encontrei a Steam neste aparelho.".into())
 }
 
 /// An account of this PC, for the user to pick by name.

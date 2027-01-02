@@ -19,7 +19,7 @@ a{color:var(--blue)}
 .band{padding-block:clamp(28px,4vw,56px);padding-inline:max(5vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 .lead{color:var(--mute);max-width:70ch;margin:8px 0 0}
-nav{position:sticky;top:0;z-index:5;padding-inline:max(5vw,16px);background:#0b141ccc;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+nav{position:sticky;top:0;z-index:5;padding-inline:max(5vw,16px);background:#0b141cf5;backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
 nav .wrap{display:flex;gap:4px 7px;align-items:center;flex-wrap:wrap;padding:10px 0 6px}
 nav b{font-family:"Barlow Condensed";font-size:21px;margin-right:auto}
 #ver{font:500 13px Barlow;color:var(--mute);white-space:nowrap}
@@ -230,6 +230,31 @@ footer p{max-width:80ch}
 .acao>div{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:4px 14px;width:auto}
 }
 @media(max-width:680px){.games .n .dim{font-size:14px}.seu,.acao{grid-column:1/-1}.acao>div{justify-content:flex-start}}
+/* no Linux o sistema desenha as listas do jeito dele, cinza e mais altas */
+.linux nav{background:#0b141c;backdrop-filter:none}
+.linux select{appearance:none;-webkit-appearance:none;padding-right:30px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239fb2c2' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+/* telas menores, como a do Steam Deck na escala de fábrica (948 px): menu e botões numa linha só */
+@media(min-width:900px) and (max-width:1180px){
+  nav{padding-inline:16px}
+  nav .wrap{gap:2px 5px;padding:6px 0 4px}
+  nav b{font-size:19px}
+  nav a{font-size:15px;padding:9px 3px}
+  #ver{font-size:12px}
+  #appbar{gap:6px!important}
+  .appbtn{font-size:14px;min-height:38px;padding:0 9px}
+  nav .lg{display:none}
+}
+/* controle */
+.pad :is(a,button,select,input,textarea):focus,.linux a:focus-visible{outline:3px solid var(--gold);outline-offset:2px;border-radius:8px}
+#padbar{display:none}
+.pad #padbar{display:flex;flex-wrap:wrap;gap:4px 18px;justify-content:center;position:fixed;inset:auto 0 0;z-index:5;padding:6px 16px;background:#0b141c;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+#padbar b{display:inline-block;min-width:22px;padding:0 6px;margin-right:6px;text-align:center;border-radius:999px;background:var(--ink);color:#0b141c;font:700 13px/20px Barlow}
+.pad body{padding-bottom:36px}
+#esc{width:min(420px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
+#esc h3{font-size:24px;margin-bottom:12px}
+#esc div{display:grid;gap:6px}
+#esc .btn{width:100%;text-align:left}
+#esc [aria-current]{border-color:var(--blue);color:var(--blue)}
 </style>
 </head>
 <body>
@@ -275,6 +300,8 @@ footer p{max-width:80ch}
   <p class="appmsg" id="compmsg" role="status"></p>
 </div></section>
 
+<div id="padbar" aria-hidden="true"><span><b>A</b>Escolher</span><span><b>B</b>Voltar</span><span><b>L1</b><b>R1</b>Seção</span><span><b>STEAM + X</b>Teclado</span></div>
+
 <dialog id="rev" aria-labelledby="revt">
   <div class="meta"><span id="revleft"></span></div>
   <h3 id="revt"></h3>
@@ -311,7 +338,7 @@ footer p{max-width:80ch}
   <p id="cfgneed" role="alert" hidden></p>
   <fieldset id="cfgacc"><legend>Conta da Steam</legend>
     <div id="cfgcontas"></div>
-    <p class="note">Define de quem são as horas jogadas. Os jogos vêm do que a Steam guarda neste PC, e seus status e notas valem para todas as contas.</p>
+    <p class="note">Define de quem são as horas jogadas. Os jogos vêm do que a Steam guarda neste aparelho, e seus status e notas valem para todas as contas.</p>
   </fieldset>
   <fieldset><legend>Pasta da Steam</legend>
     <p id="cfgdir"></p>
@@ -324,7 +351,7 @@ footer p{max-width:80ch}
   </fieldset>
   <fieldset><legend>Cópia de segurança</legend>
     <p id="bkp"></p>
-    <p class="note">Seus status, notas e correções ficam só neste computador. Com uma pasta, como a do OneDrive, o app guarda uma cópia a cada mudança e mantém as dos últimos dez dias em que você mudou algo.</p>
+    <p class="note">Seus status, notas e correções ficam só neste aparelho. Com uma pasta, como a do OneDrive, o app guarda uma cópia a cada mudança e mantém as dos últimos dez dias em que você mudou algo.</p>
     <div class="tools"><button class="btn" id="bkset" type="button">Escolher pasta da cópia</button><button class="btn" id="bkoff" type="button" hidden>Parar de copiar</button><button class="btn" id="exp" type="button">Exportar</button><button class="btn" id="imp" type="button">Importar</button></div>
   </fieldset>
   <p class="appmsg" id="datamsg" role="status"></p>
@@ -388,6 +415,7 @@ footer p{max-width:80ch}
 <script src="proton.js"></script>
 <script src="lojas.js"></script>
 <script src="planilha.js"></script>
+<script src="controle.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -395,6 +423,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const PAL=['#ff6b4a','#f28c28','#ffd166','#c9e265','#66d17a','#2ec4b6','#4cc9f0','#66c0f4','#4895ef','#7b8cff','#b28dff','#e07be0','#ff7aa8','#d4a373','#a3b18a','#90e0ef','#ffb4a2','#e9c46a','#8ecae6','#cdb4db','#b8c0ff'];
 const fmtH=h=>h==null?'':h<1?Math.round(h*60)+' min':(h<10?h.toFixed(1).replace('.',','):Math.round(h))+' h';
 const mcCol=v=>v>=85?'#66d17a':v>=75?'#c9e265':v>=60?'#ffd166':'#ff8a6b';
+document.documentElement.classList.toggle('linux',/Linux/.test(navigator.userAgent));
 // Os filtros da lista completa, que valem só para ela. `style`, do mapa e dos estilos, vale para o app inteiro
 const NOFILTER={lstyle:-1,mech:'',q:'',hr:'',min:0,played:'',deck:'',loja:'',page:0};
 const st={...NOFILTER,novosAte:0,hojeMax:12,hojeStyle:-1,hojeNoScore:false,hojeDeck:false,style:-1,sort:'mc',pick:'curtos',quase:'falta'};
@@ -862,7 +891,7 @@ async function ask(items){
   $('#temlist').scrollTop=0;coversIn($('#temlist'));
   if(no||answers.some(x=>x.r==='licenca')){
     $('#temnote').hidden=false;
-    $('#temnote').textContent=(E.steamTs?`Os dados da Steam neste PC são de ${Compras.when(E.steamTs,new Date())}. Comprou algum depois disso?`:'Comprou algum há pouco?')+' Feche a Steam por completo (menu Steam, Sair), abra-a de novo e atualize a biblioteca.';
+    $('#temnote').textContent=(E.steamTs?`Os dados da Steam neste aparelho são de ${Compras.when(E.steamTs,new Date())}. Comprou algum depois disso?`:'Comprou algum há pouco?')+' Feche a Steam por completo (menu Steam, Sair), abra-a de novo e atualize a biblioteca.';
   }
 }
 const askBox=()=>ask(Compras.fromText($('#temq').value,pasted));
@@ -1054,6 +1083,7 @@ const T=window.__TAURI__,E=window.estante,$=q=>document.querySelector(q),bar=$('
 const invoke=T.core.invoke;
 const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;if(tag==='button')x.type='button';bar.appendChild(x);return x};
 const up=el('button','appbtn alt','Atualizar biblioteca'),news=el('button','appbtn alt',''),cfgb=el('button','appbtn alt','Configurações');news.hidden=true;
+up.innerHTML='Atualizar<span class="lg"> biblioteca</span>';up.setAttribute('aria-label','Atualizar biblioteca');up.title='Atualizar biblioteca';
 const stat=t=>{$('#appstat').textContent=t},say=t=>{$('#datamsg').textContent=t};
 const day=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
 let shown='';
@@ -1126,6 +1156,7 @@ async function marks(){
 const IDLE=10000,LOOK=15000;
 let touched=0;
 for(const t of ['pointerdown','keydown','wheel'])addEventListener(t,()=>{touched=Date.now()},{capture:true,passive:true});
+Controle.start(window,()=>{touched=Date.now()});
 // uma lista aberta ou uma data pela metade: redesenhar a tela desfaria isso, por mais que a pessoa demore
 const OPEN=CSS.supports('selector(select:open)')?'select:open':'';
 const midway=()=>{const f=document.activeElement;return !!(OPEN&&document.querySelector(OPEN))||!!f?.matches('[data-quando]')&&f.value!==f.defaultValue};
@@ -1196,7 +1227,7 @@ const cfg=$('#cfg'),radio=(name,value,text,on)=>{
 };
 async function cfgDraw(){
   const c=await invoke('settings'),auto=c.contas.find(a=>a.id===c.automatica);
-  const need={pasta:'Não encontrei a Steam neste computador. Escolha a pasta onde ela está instalada.',conta:'Há mais de uma conta da Steam neste computador. Escolha qual é a sua.'}[c.falta];
+  const need={pasta:'Não encontrei a Steam neste aparelho. Escolha a pasta onde ela está instalada.',conta:'Há mais de uma conta da Steam neste aparelho. Escolha qual é a sua.'}[c.falta];
   $('#cfgneed').hidden=!need;$('#cfgneed').textContent=need||'';
   const focus=document.activeElement?.name==='conta';
   const list=c.contas.map(a=>radio('conta',a.id,`${a.nome} · ${a.jogos?n(a.jogos,'jogo já jogado','jogos já jogados'):'nenhum jogo jogado'}`,a.id===c.conta));

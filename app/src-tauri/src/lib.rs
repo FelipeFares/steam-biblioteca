@@ -864,6 +864,14 @@ async fn install_update(app: AppHandle, busy: State<'_, Busy>) -> Result<(), Str
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // On the Steam Deck, the page's engine that comes in the AppImage may not get along with the video
+    // driver of the system, and the window stays white. These are the safe ways; a choice already made wins.
+    #[cfg(target_os = "linux")]
+    for (name, value) in [("WEBKIT_DISABLE_DMABUF_RENDERER", "1"), ("GDK_BACKEND", "x11")] {
+        if std::env::var_os(name).is_none() {
+            std::env::set_var(name, value);
+        }
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
