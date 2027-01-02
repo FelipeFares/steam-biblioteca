@@ -13,6 +13,11 @@ axes = [(e.ABS_X, stick), (e.ABS_Y, stick), (e.ABS_Z, trigger), (e.ABS_RX, stick
 pad = UInput({e.EV_KEY: keys, e.EV_ABS: axes}, name="Microsoft X-Box 360 pad", vendor=0x045E, product=0x028E, version=0x110, bustype=e.BUS_USB)
 print("controle virtual ligado", flush=True)
 time.sleep(float(sys.argv[1]))
+# B fecha a janela que o app abre quando não acha a Steam
+for value in (1, 0):
+    pad.write(e.EV_KEY, e.BTN_B, value)
+    pad.syn()
+    time.sleep(0.3)
 for _ in range(6):
     for value in (1, 0):
         pad.write(e.EV_ABS, e.ABS_HAT0Y, value)

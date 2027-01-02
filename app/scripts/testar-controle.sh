@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Um controle virtual aperta o direcional para baixo no AppImage: a barra com os botões tem de aparecer
-# no rodapé da página. Precisa de /dev/uinput, python3-evdev, openbox e xdotool.
+# Um controle virtual aperta B e o direcional para baixo no AppImage: a janela de Configurações, que abre
+# por não haver Steam aqui, tem de fechar, e a barra com os botões tem de aparecer no rodapé da página. Precisa de /dev/uinput, python3-evdev, openbox e xdotool.
 set -euo pipefail
 file=$(ls "$PWD"/src-tauri/target/release/bundle/appimage/*.AppImage)
 here=$PWD/scripts out=$1
@@ -21,7 +21,7 @@ dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
   xdotool mousemove 640 300; sleep 1; import -window root "$2/antes.png"; sleep 9; import -window root "$2/depois.png"; wait %2' - "$file" "$out" > "$home/saida.txt" 2>&1 || true
 # os pixels claros do rodapé são as bolinhas com o nome dos botões
 for f in antes depois; do [ -s "$out/$f.png" ] || { echo "Sem a foto $f"; cat "$home/saida.txt"; exit 1; }; done
-count() { convert "$1" -gravity south -crop 1280x110+0+0 +repage -fuzz 5% -fill red -opaque '#e9eff4' -fill black +opaque red -fill white -opaque red -format '%[fx:int(mean*w*h)]' info:; }
+count() { convert "$1" -crop 1280x26+0+735 +repage -fuzz 5% -fill red -opaque '#e9eff4' -fill black +opaque red -fill white -opaque red -format '%[fx:int(mean*w*h)]' info:; }
 a=$(count "$out/antes.png") b=$(count "$out/depois.png")
 # as fotos, pequenas, ficam no registro: são de uma biblioteca inventada
 for f in antes depois; do echo "foto-$f $(convert "$out/$f.png" -resize 800x -quality 45 jpg:- | base64 -w0)"; done
