@@ -12,6 +12,8 @@ python3 "$here/controle-virtual.py" 24 & pad=$!
 trap 'kill $pad 2>/dev/null || true' EXIT
 sleep 2
 sudo chmod a+rw /dev/input/event*
+kill -0 $pad || { echo "O controle virtual não ligou"; exit 1; }
+grep -A8 "X-Box 360" /proc/bus/input/devices || true
 # a janela precisa de um gerenciador para ter o foco, como no Steam Deck
 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
   openbox & sleep 1; timeout 32 "$1" & sleep 18
@@ -21,5 +23,6 @@ dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
 count() { convert "$1" -gravity south -crop 1280x40+0+0 +repage -fuzz 5% -fill red -opaque '#e9eff4' -fill black +opaque red -fill white -opaque red -format '%[fx:int(mean*w*h)]' info:; }
 a=$(count "$out/antes.png") b=$(count "$out/depois.png")
 echo "pixels claros no rodapé: antes $a, depois $b"
-[ "$b" -gt $((a + 300)) ] || { echo "A barra do controle não apareceu"; tail -40 "$home/saida.txt"; exit 1; }
+kill -0 $pad || { echo "O controle virtual caiu"; exit 1; }
+[ "$b" -gt $((a + 300)) ] || { echo "A barra do controle não apareceu"; grep -v "portal\|^$" "$home/saida.txt" | tail -30; exit 1; }
 echo "ok     o app lê o controle"

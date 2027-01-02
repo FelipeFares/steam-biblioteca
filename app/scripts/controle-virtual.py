@@ -11,7 +11,7 @@ keys = [e.BTN_A, e.BTN_B, e.BTN_X, e.BTN_Y, e.BTN_TL, e.BTN_TR, e.BTN_SELECT, e.
 trigger = AbsInfo(0, 0, 255, 0, 0, 0)
 axes = [(e.ABS_X, stick), (e.ABS_Y, stick), (e.ABS_Z, trigger), (e.ABS_RX, stick), (e.ABS_RY, stick), (e.ABS_RZ, trigger), (e.ABS_HAT0X, hat), (e.ABS_HAT0Y, hat)]
 pad = UInput({e.EV_KEY: keys, e.EV_ABS: axes}, name="Microsoft X-Box 360 pad", vendor=0x045E, product=0x028E, version=0x110, bustype=e.BUS_USB)
-print("controle virtual em", pad.device.path, flush=True)
+print("controle virtual ligado", flush=True)
 time.sleep(float(sys.argv[1]))
 for _ in range(6):
     for value in (1, 0):
