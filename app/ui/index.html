@@ -231,7 +231,19 @@ footer p{max-width:80ch}
 }
 @media(max-width:680px){.games .n .dim{font-size:14px}.seu,.acao{grid-column:1/-1}.acao>div{justify-content:flex-start}}
 /* no Linux o sistema desenha as listas do jeito dele, cinza e mais altas */
+.linux nav{background:#0b141c;backdrop-filter:none}
 .linux select{appearance:none;-webkit-appearance:none;padding-right:30px;text-overflow:ellipsis;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' fill='none' stroke='%239fb2c2' stroke-width='2'%3E%3Cpath d='M1 1l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center}
+/* telas menores, como a do Steam Deck na escala de fábrica (948 px): menu e botões numa linha só */
+@media(min-width:900px) and (max-width:1180px){
+  nav{padding-inline:16px}
+  nav .wrap{gap:2px 5px;padding:6px 0 4px}
+  nav b{font-size:19px}
+  nav a{font-size:15px;padding:9px 3px}
+  #ver{font-size:12px}
+  #appbar{gap:6px!important}
+  .appbtn{font-size:14px;min-height:38px;padding:0 9px}
+  nav .lg{display:none}
+}
 </style>
 </head>
 <body>
@@ -1057,6 +1069,7 @@ const T=window.__TAURI__,E=window.estante,$=q=>document.querySelector(q),bar=$('
 const invoke=T.core.invoke;
 const el=(tag,cls,text)=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;if(tag==='button')x.type='button';bar.appendChild(x);return x};
 const up=el('button','appbtn alt','Atualizar biblioteca'),news=el('button','appbtn alt',''),cfgb=el('button','appbtn alt','Configurações');news.hidden=true;
+up.innerHTML='Atualizar<span class="lg"> biblioteca</span>';up.setAttribute('aria-label','Atualizar biblioteca');up.title='Atualizar biblioteca';
 const stat=t=>{$('#appstat').textContent=t},say=t=>{$('#datamsg').textContent=t};
 const day=d=>d.updated_ts?new Date(d.updated_ts*1000).toLocaleDateString('pt-BR'):'';
 let shown='';
