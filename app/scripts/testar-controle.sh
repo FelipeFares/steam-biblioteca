@@ -16,12 +16,15 @@ kill -0 $pad || { echo "O controle virtual não ligou"; exit 1; }
 grep -A8 "X-Box 360" /proc/bus/input/devices || true
 # a janela precisa de um gerenciador para ter o foco, como no Steam Deck
 dbus-run-session -- xvfb-run -a -s "-screen 0 1280x800x24" bash -c '
-  openbox & sleep 1; timeout 32 "$1" & sleep 18
-  w=$(xdotool search --onlyvisible --name Estante | head -1); xdotool windowactivate --sync "$w" windowsize --sync "$w" 1280 780 windowmove "$w" 0 20
+  openbox & sleep 1; timeout 32 "$1" & sleep 14
+  w=$(xdotool search --onlyvisible --name Estante | head -1); xdotool windowactivate --sync "$w" windowsize "$w" 1280 740 windowmove "$w" 0 0
   xdotool mousemove 640 300; sleep 1; import -window root "$2/antes.png"; sleep 9; import -window root "$2/depois.png"; wait %2' - "$file" "$out" > "$home/saida.txt" 2>&1 || true
 # os pixels claros do rodapé são as bolinhas com o nome dos botões
-count() { convert "$1" -gravity south -crop 1280x40+0+0 +repage -fuzz 5% -fill red -opaque '#e9eff4' -fill black +opaque red -fill white -opaque red -format '%[fx:int(mean*w*h)]' info:; }
+for f in antes depois; do [ -s "$out/$f.png" ] || { echo "Sem a foto $f"; cat "$home/saida.txt"; exit 1; }; done
+count() { convert "$1" -gravity south -crop 1280x110+0+0 +repage -fuzz 5% -fill red -opaque '#e9eff4' -fill black +opaque red -fill white -opaque red -format '%[fx:int(mean*w*h)]' info:; }
 a=$(count "$out/antes.png") b=$(count "$out/depois.png")
+# as fotos, pequenas, ficam no registro: são de uma biblioteca inventada
+for f in antes depois; do echo "foto-$f $(convert "$out/$f.png" -resize 800x -quality 45 jpg:- | base64 -w0)"; done
 echo "pixels claros no rodapé: antes $a, depois $b"
 kill -0 $pad || { echo "O controle virtual caiu"; exit 1; }
 [ "$b" -gt $((a + 300)) ] || { echo "A barra do controle não apareceu"; grep -v "portal\|^$" "$home/saida.txt" | tail -30; exit 1; }
